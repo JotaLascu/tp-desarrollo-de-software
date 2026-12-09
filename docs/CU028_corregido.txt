@@ -1,0 +1,155 @@
+@startuml
+title CU028 - Emitir Orden de Mérito
+
+skinparam SequenceParticipantBackgroundColor #FFFFFF
+skinparam SequenceParticipantBorderColor #000000
+
+footbox on
+
+actor Consultor
+participant "UI : PantallaReportes" as UI
+participant "GestorCandidatos" as Gestor
+participant "ReporteOrdenMerito" as Reporte
+participant "PuestoDAO" as PuestoDAO
+participant "EvaluacionDAO" as EvalDAO
+participant "CuestionarioDAO" as CuestDAO
+participant "ResultadoDAO" as ResDAO
+participant "CandidatoDAO" as CandDAO
+
+' --- INICIO ---
+Consultor -> UI : Selecciona "Orden de Méritos"
+activate UI
+UI --> Consultor : Muestra pantalla con filtros vacíos (Código, Nombre del Puesto, Empresa)\ny botones "Buscar" y "Cancelar"
+
+alt Presiona "Cancelar" (2.A)
+    Consultor -> UI : Presiona "Cancelar"
+    UI -> UI : cancelar()
+    UI --> Consultor : Fin del CU.
+
+else Realiza búsqueda
+
+    ' ========================================================
+    ' BÚSQUEDA DEL PUESTO (pasos 3 y 4)
+    ' ========================================================
+    loop Mientras no ingrese al menos un criterio de búsqueda (vuelve al paso 3)
+
+        Consultor -> UI : Ingresa al menos un criterio y presiona "Buscar"
+        UI -> UI : validarCriteriosBusqueda(codigo, nombre, empresa)
+
+        alt No ingresó ningún criterio de búsqueda
+            UI --> Consultor : Muestra mensaje: debe ingresar al menos un criterio de búsqueda.\nPermanece en la pantalla de búsqueda esperando filtros
+
+        else Ingresó al menos un criterio de búsqueda
+            UI -> Gestor : buscarPuestos(filtroPuestoDTO)
+            activate Gestor
+            Gestor -> PuestoDAO : buscar(codigo, nombre, empresa)
+            activate PuestoDAO
+            PuestoDAO --> Gestor : List<Puesto>
+            deactivate PuestoDAO
+
+            loop Por cada puesto encontrado
+                Gestor -> EvalDAO : buscarPorPuesto(codigoPuesto)
+                activate EvalDAO
+                EvalDAO --> Gestor : List<Evaluacion>
+                deactivate EvalDAO
+            end
+            note right of Gestor
+                Completa por cada puesto la cantidad de candidatos
+                y de evaluaciones completas (columnas de la grilla)
+            end note
+
+            Gestor --> UI : List<PuestoDTO>
+            deactivate Gestor
+            UI --> Consultor : Muestra grilla de puestos\n(Código, Nombre, Empresa, Candidatos, Evaluaciones Completas)
+        end
+
+    end
+
+    ' ========================================================
+    ' SELECCIÓN DEL PUESTO Y DE LAS EVALUACIONES (pasos 5 y 6)
+    ' ========================================================
+    loop Mientras el puesto seleccionado no posea evaluaciones (6.A vuelve al paso 4)
+
+        Consultor -> UI : Selecciona un puesto y presiona "Emitir el orden de mérito"
+
+        UI -> Gestor : buscarEvaluacionesPorPuesto(codigoPuesto)
+        activate Gestor
+        Gestor -> EvalDAO : buscarPorPuesto(codigoPuesto)
+        activate EvalDAO
+        EvalDAO --> Gestor : List<Evaluacion>
+        deactivate EvalDAO
+        Gestor --> UI : List<EvaluacionDTO>
+        deactivate Gestor
+
+        alt El puesto no posee evaluaciones (6.A)
+            UI --> Consultor : Muestra mensaje indicando que el puesto no posee evaluaciones
+            UI --> Consultor : Vuelve a mostrar la grilla de puestos (paso 4)
+
+        else El puesto posee evaluaciones
+            UI --> Consultor : Solicita seleccionar evaluación/es u opción "TODAS"
+            Consultor -> UI : Selecciona evaluación/es o "TODAS"
+            note right of UI : Si eligió "TODAS", se envían los ids\nde todas las evaluaciones listadas
+
+            ' ================================================
+            ' EMISIÓN DEL ORDEN DE MÉRITO (paso 7)
+            ' ================================================
+            UI -> Reporte : generarDocumento(codigoPuesto, idsEvaluaciones)
+            activate Reporte
+
+            Reporte -> PuestoDAO : buscarPorCodigo(codigoPuesto)
+            activate PuestoDAO
+            PuestoDAO --> Reporte : Puesto
+            deactivate PuestoDAO
+
+            Reporte -> CuestDAO : buscarPorEvaluaciones(idsEvaluaciones)
+            activate CuestDAO
+            CuestDAO --> Reporte : List<Cuestionario>
+            deactivate CuestDAO
+            note right of Reporte
+                Incluye los cuestionarios de todos los estados,
+                para poder mostrar a todos los candidatos
+                de las evaluaciones seleccionadas
+            end note
+
+            loop Por cada cuestionario
+                Reporte -> CandDAO : buscarPorNro(nroCandidato)
+                activate CandDAO
+                CandDAO --> Reporte : Candidato
+                deactivate CandDAO
+
+                opt El cuestionario está COMPLETO
+                    Reporte -> ResDAO : buscarPorCuestionario(idCuestionario)
+                    activate ResDAO
+                    ResDAO --> Reporte : Resultado
+                    deactivate ResDAO
+                    Reporte -> "resultado : Resultado" : evaluarAprobacion(puesto)
+                    "resultado : Resultado" --> Reporte : Boolean
+                end
+            end
+            note right of Reporte
+                Orden de mérito: cuestionarios COMPLETOS que alcanzaron los
+                mínimos de cada competencia, ordenados por puntaje obtenido.
+                El resto (incluidos los que no alcanzaron los mínimos)
+                se agrupa por estado del cuestionario.
+            end note
+
+            Reporte --> UI : DocumentoDTO
+            deactivate Reporte
+
+            UI -> UI : mostrarVistaPrevia(documentoDTO)
+            UI --> Consultor : Muestra el listado de candidatos evaluados\n(Tipo y Nro de documento, Apellido, Nombre, Puntaje Obtenido, Datos Adicionales)
+
+            ' ================================================
+            ' IMPRESIÓN (pasos 8 a 10)
+            ' ================================================
+            Consultor -> UI : Selecciona "Imprimir"
+            UI -> UI : imprimir(documentoDTO)
+            UI --> Consultor : Envía el listado a la impresora. Fin del CU.
+        end
+
+    end
+
+end
+
+deactivate UI
+@enduml

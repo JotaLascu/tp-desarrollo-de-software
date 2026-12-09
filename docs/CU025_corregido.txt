@@ -1,0 +1,198 @@
+@startuml
+title CU025 - Evaluar a Candidatos
+
+skinparam SequenceParticipantBackgroundColor #FFFFFF
+skinparam SequenceParticipantBorderColor #000000
+
+footbox on
+
+actor Consultor
+participant "UI : PantallaCandidatos" as UI
+participant "GestorCandidatos" as Gestor
+participant "CandidatoDAO" as CandDAO
+participant "PuestoDAO" as PuestoDAO
+participant "CuestionarioDAO" as CuestDAO
+participant "EvaluacionDAO" as EvalDAO
+
+' --- BÚSQUEDA DE CANDIDATOS (pasos 1 a 3) ---
+Consultor -> UI : Selecciona "Evaluar Candidatos"
+activate UI
+UI --> Consultor : Muestra pantalla de búsqueda con filtros vacíos
+
+Consultor -> UI : Ingresa filtros y presiona "Buscar"
+UI -> Gestor : buscarCandidatos(apellido, nombre, nroCandidato)
+activate Gestor
+Gestor -> CandDAO : buscar(apellido, nombre, nroCandidato)
+activate CandDAO
+CandDAO --> Gestor : List<Candidato>
+deactivate CandDAO
+Gestor --> UI : List<CandidatoGestionDTO>
+deactivate Gestor
+UI --> Consultor : Muestra candidatos encontrados en la grilla
+
+' ============================================================
+' SELECCIÓN DE CANDIDATOS (pasos 4 a 6)
+' En cada vuelta el Consultor realiza una acción sobre la grilla.
+' 4.A, 5.A y 6.A vuelven al paso 4. Sale cuando todos están disponibles.
+' ============================================================
+loop Mientras el Consultor no avance con todos los candidatos disponibles
+
+    alt Selecciona uno o más y presiona "Agregar"
+        Consultor -> UI : Selecciona candidatos y presiona "Agregar"
+        UI --> Consultor : Agrega los candidatos a la grilla "Candidatos a evaluar"
+
+    else No selecciona ningún candidato (4.A)
+        Consultor -> UI : Presiona "Agregar" sin selección
+        UI --> Consultor : Muestra error y vuelve a selección (paso 4)
+
+    else Quita candidatos de la grilla "Candidatos a evaluar" (5.A)
+        Consultor -> UI : Selecciona uno o más candidatos de "Candidatos a evaluar" y presiona "Quitar"
+        UI --> Consultor : Quita los candidatos de la grilla "Candidatos a evaluar" y vuelve a selección (paso 4)
+
+    else Presiona "Siguiente"
+        Consultor -> UI : Presiona "Siguiente"
+
+        ' --- VERIFICACIÓN DE CUESTIONARIOS ACTIVOS/EN PROCESO ---
+        UI -> Gestor : verificarCandidatosDisponibles(candidatosSeleccionados)
+        activate Gestor
+        loop Por cada candidato seleccionado
+            Gestor -> CuestDAO : buscarPorCandidatoEstadoActivoOEnProceso(nroCandidato)
+            activate CuestDAO
+            CuestDAO --> Gestor : Boolean
+            deactivate CuestDAO
+        end
+
+        alt Algún candidato posee cuestionario ACTIVO o EN_PROCESO (6.A)
+            Gestor --> UI : List<String> (candidatos no disponibles)
+            deactivate Gestor
+            UI --> Consultor : Informa quiénes no pueden ser evaluados. Vuelve a selección (paso 4).
+        else Todos los candidatos disponibles
+            Gestor --> UI : Boolean(true)
+            deactivate Gestor
+
+            ' --- CARGA DE LA LISTA DE PUESTOS (paso 7) ---
+            UI -> Gestor : obtenerPuestos()
+            activate Gestor
+            Gestor -> PuestoDAO : buscar("", "", "")
+            activate PuestoDAO
+            note right of PuestoDAO : Criterios vacíos devuelven todos los puestos
+            PuestoDAO --> Gestor : List<Puesto>
+            deactivate PuestoDAO
+            Gestor --> UI : List<PuestoDTO>
+            deactivate Gestor
+
+            UI --> Consultor : Presenta la pantalla de Evaluación de Candidatos con la lista de funciones/puestos (nombre y empresa)
+        end
+    end
+
+end
+
+' --- SIGUIENTE SIN SELECCIONAR FUNCIÓN (10.A) ---
+opt Presiona "Siguiente" sin haber seleccionado una función
+    Consultor -> UI : Presiona "Siguiente"
+    UI --> Consultor : Muestra mensaje: debe seleccionar una función. Vuelve a la selección de función (paso 8)
+end
+
+' --- SELECCIÓN Y VALIDACIÓN DEL PUESTO (pasos 8 y 9) ---
+Consultor -> UI : Selecciona Función/Puesto
+UI -> Gestor : buscarPuesto(codigoPuesto)
+activate Gestor
+Gestor -> PuestoDAO : buscarPorCodigo(codigoPuesto)
+activate PuestoDAO
+PuestoDAO --> Gestor : Puesto
+deactivate PuestoDAO
+
+Gestor -> Gestor : validarPuestoEvaluable(puesto)
+Gestor -> "puesto : Puesto" : esEvaluable()
+"puesto : Puesto" --> Gestor : Boolean
+
+opt El puesto no es evaluable
+    Gestor -> "puesto : Puesto" : obtenerCompetenciasNoEvaluables()
+    "puesto : Puesto" --> Gestor : List<Competencia>
+end
+
+Gestor --> UI : PuestoDTO (nombre, empresa, competencias requeridas, competencias no evaluables)
+deactivate Gestor
+
+alt Hay competencias que no pueden ser evaluadas (9.A)
+    UI --> Consultor : Muestra los nombres de las competencias que no pueden ser evaluadas
+    Consultor -> UI : Presiona "Aceptar"
+    UI --> Consultor : Finaliza el CU y vuelve a la pantalla principal.
+else Puesto evaluable
+    UI --> Consultor : Muestra datos del puesto y competencias requeridas con su ponderación
+
+    Consultor -> UI : Presiona "Siguiente"
+
+    ' --- VISTA PREVIA Y CREACIÓN EN MEMORIA ---
+    UI -> Gestor : previsualizarEvaluacion(candidatosSeleccionados, codigoPuesto)
+    activate Gestor
+
+    Gestor -> "evaluacion : Evaluacion" ** : <<create>>(codigoPuesto)
+
+    loop Por cada candidato seleccionado
+        Gestor -> "cuestionario : Cuestionario" ** : <<create>>(candidato, evaluacion)
+        note right: El constructor del Cuestionario encapsula\nla generación de su propia clave aleatoria.
+    end
+
+    Gestor --> UI : List<CandidatoCuestionarioDTO> (con claves expuestas)
+    deactivate Gestor
+    UI --> Consultor : Muestra lista de Candidatos a evaluar con sus claves generadas
+
+    ' --- CONFIRMACIÓN FINAL (PERSISTENCIA) ---
+    alt Presiona "Cancelar"
+        Consultor -> UI : Presiona "Cancelar"
+        UI --> Consultor : Descarta objetos en memoria y retorna a inicio.
+    else Presiona "Finalizar"
+        Consultor -> UI : Presiona "Finalizar"
+
+        UI -> Gestor : confirmarYGuardarEvaluacion()
+        activate Gestor
+
+        Gestor -> EvalDAO : guardar(evaluacion)
+        activate EvalDAO
+        EvalDAO --> Gestor : void
+        deactivate EvalDAO
+
+        loop Por cada cuestionario instanciado previamente
+            Gestor -> CuestDAO : guardar(cuestionario)
+            activate CuestDAO
+            CuestDAO --> Gestor : void
+            deactivate CuestDAO
+        end
+
+        Gestor --> UI : void
+        deactivate Gestor
+
+        ' --- EXPORTACIÓN DE CLAVES (pasos 13 a 18) ---
+        loop Mientras el Consultor no guarde el archivo ni elija "NO"
+
+            UI --> Consultor : Solicita exportar lista de candidatos con claves
+
+            alt No exportar (14.A)
+                Consultor -> UI : Selecciona "NO"
+                UI --> Consultor : El CU finaliza.
+            else Exportar
+                Consultor -> UI : Selecciona "SI"
+                UI --> Consultor : Presenta pantalla para seleccionar la carpeta donde guardar el archivo
+
+                alt Presiona "Cancelar" (16.A)
+                    Consultor -> UI : Presiona "Cancelar"
+                    UI --> Consultor : Vuelve a solicitar si desea exportar (paso 14)
+                else Selecciona carpeta y presiona "Guardar"
+                    Consultor -> UI : Selecciona carpeta y presiona "Guardar"
+
+                    UI -> Gestor : generarDocumentoClavesAcceso(listaCandidatosCuestionarios)
+                    activate Gestor
+                    Gestor --> UI : DocumentoDTO
+                    deactivate Gestor
+                    UI -> UI : exportar(documentoDTO)
+                    UI --> Consultor : Archivo guardado con éxito.
+                end
+            end
+
+        end
+    end
+end
+
+deactivate UI
+@enduml

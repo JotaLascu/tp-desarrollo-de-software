@@ -1,0 +1,1111 @@
+@startuml Diagrama_Grupo28_Final
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 40
+skinparam padding 2
+
+skinparam package {
+    BackgroundColor White
+    BorderColor #2C3E50
+    FontStyle bold
+}
+
+' ============================================================
+' 1. FRONTEND (Next.js) - BOUNDARY
+' ============================================================
+package "1. Frontend Next.js (Boundary)" {
+
+    class PantallaAutenticacion <<Boundary>> {
+        + mostrarOpcionesTipoAcceso(): void
+    }
+
+    class PantallaLogin <<Boundary>> {
+        + ingresarCredencialesConsultor(): CredencialesDTO
+        + ingresarCredencialesCandidato(): CredencialesCandidatoDTO
+        + mostrarError(mensaje: String): void
+    }
+
+    class PantallaPuestos <<Boundary>> {
+        + mostrarPantalla(): void
+        + tomarDatosNuevoPuesto(): PuestoDTO
+        + tomarDatosModificacion(): PuestoDTO
+        + solicitarFiltrosBusqueda(): FiltroPuestoDTO
+        + tomarConfirmacionBaja(): Boolean
+        + mostrarPuestos(puestos: List<PuestoDTO>): void
+    }
+
+    class PantallaCompetencias <<Boundary>> {
+        + mostrarPantalla(): void
+        + tomarDatosNuevaCompetencia(): CompetenciaDTO
+        + tomarDatosModificacion(): CompetenciaDTO
+        + tomarConfirmacionBaja(): Boolean
+        + mostrarCompetencias(competencias: List<CompetenciaDTO>): void
+    }
+
+    class PantallaFactores <<Boundary>> {
+        + mostrarPantalla(): void
+        + tomarDatosNuevoFactor(): FactorDTO
+        + tomarDatosModificacion(): FactorDTO
+        + tomarConfirmacionBaja(): Boolean
+        + mostrarFactores(factores: List<FactorDTO>): void
+    }
+
+    class PantallaPreguntas <<Boundary>> {
+        + mostrarPantalla(): void
+        + tomarDatosNuevaPregunta(): PreguntaDTO
+        + tomarDatosModificacion(): PreguntaDTO
+        + tomarConfirmacionEliminacion(): Boolean
+        + generarConIA(competencia: String, factor: String): PreguntaDTO
+        + mostrarPreguntas(preguntas: List<PreguntaDTO>): void
+    }
+
+    class PantallaOpcionesPregunta <<Boundary>> {
+        + mostrarPantalla(): void
+        + tomarDatosNuevoConjunto(): OpcionRespuestaDTO
+        + tomarDatosNuevaOpcion(): ItemOpcionDTO
+        + tomarConfirmacionEliminacion(): Boolean
+        + mostrarConjuntos(conjuntos: List<OpcionRespuestaDTO>): void
+    }
+
+    class PantallaCandidatos <<Boundary>> {
+        + seleccionarArchivoCSV(): File
+        + mostrarResultadoImportacion(resultado: ResultadoImportacionDTO): void
+        + mostrarCandidatos(candidatos: List<CandidatoGestionDTO>): void
+        + seleccionarCandidatos(): List<String>
+        + generarEvaluacion(candidatos: List<String>, codigoPuesto: String): void
+        + descargarExcelClaves(documento: DocumentoDTO): void
+    }
+
+    class PantallaCuestionario <<Boundary>> {
+        + mostrarInstrucciones(): void
+        + mostrarBloque(preguntas: List<PreguntaBloqueDTO>): void
+        + tomarRespuesta(): RespuestaDTO
+        + mostrarResultado(resultado: ResultadoDTO): void
+    }
+
+    class PantallaReportes <<Boundary>> {
+        + solicitarFiltrosBusqueda(): FiltroPuestoDTO
+        + mostrarEvaluaciones(evaluaciones: List<EvaluacionDTO>): void
+        + seleccionarEvaluaciones(): List<Long>
+        + mostrarVistaPrevia(documento: DocumentoDTO): void
+        + exportar(documento: DocumentoDTO): void
+        + imprimir(documento: DocumentoDTO): void
+        + cancelar(): void
+    }
+}
+
+
+' ============================================================
+' 2. API REST - CONTROLLERS (Spring Boot)
+' ============================================================
+package "2. Capa de Controladores REST (API)" {
+
+    class AuthController <<RestController>> {
+        ' POST /api/auth/consultor | /api/auth/candidato
+        + loginConsultor(dto: CredencialesDTO): ResponseEntity<SesionDTO>
+        + loginCandidato(dto: CredencialesCandidatoDTO): ResponseEntity<SesionDTO>
+    }
+
+    class PuestoController <<RestController>> {
+        ' /api/puestos
+        + crear(dto: PuestoDTO): ResponseEntity<PuestoDTO>
+        + actualizar(codigo: String, dto: PuestoDTO): ResponseEntity<PuestoDTO>
+        + darBaja(codigo: String, idUsuario: String): ResponseEntity<Void>
+        + buscar(filtro: FiltroPuestoDTO): ResponseEntity<List<PuestoDTO>>
+    }
+
+    class CompetenciaController <<RestController>> {
+        ' /api/competencias
+        + crear(dto: CompetenciaDTO): ResponseEntity<CompetenciaDTO>
+        + modificar(codigo: String, dto: CompetenciaDTO): ResponseEntity<CompetenciaDTO>
+        + darBaja(codigo: String, idUsuario: String): ResponseEntity<Void>
+        + buscar(nombre: String): ResponseEntity<List<CompetenciaDTO>>
+    }
+
+    class FactorController <<RestController>> {
+        ' /api/factores
+        + crear(dto: FactorDTO): ResponseEntity<FactorDTO>
+        + modificar(codigo: String, dto: FactorDTO): ResponseEntity<FactorDTO>
+        + darBaja(codigo: String, idUsuario: String): ResponseEntity<Void>
+        + buscar(competencia: String, nombre: String): ResponseEntity<List<FactorDTO>>
+    }
+
+    class PreguntaController <<RestController>> {
+        ' /api/preguntas
+        + crear(dto: PreguntaDTO): ResponseEntity<PreguntaDTO>
+        + modificar(idPregunta: Long, dto: PreguntaDTO): ResponseEntity<PreguntaDTO>
+        + eliminar(idPregunta: Long, idUsuario: String): ResponseEntity<Void>
+        + buscar(competencia: String, factor: String, nombre: String): ResponseEntity<List<PreguntaDTO>>
+        + generarConIA(competencia: String, factor: String, descripcion: String, opciones: List<String>): ResponseEntity<PreguntaDTO>
+    }
+
+    class OpcionRespuestaController <<RestController>> {
+        ' /api/opciones-respuesta
+        + crear(dto: OpcionRespuestaDTO): ResponseEntity<OpcionRespuestaDTO>
+        + modificar(idOpcionRespuesta: Long, dto: OpcionRespuestaDTO): ResponseEntity<OpcionRespuestaDTO>
+        + eliminar(idOpcionRespuesta: Long, idUsuario: String): ResponseEntity<Void>
+        + buscar(nombre: String): ResponseEntity<List<OpcionRespuestaDTO>>
+    }
+
+    class CandidatoController <<RestController>> {
+        ' /api/candidatos
+        + importarCSV(archivo: MultipartFile): ResponseEntity<ResultadoImportacionDTO>
+        + buscar(apellido: String, nombre: String, nroCandidato: String): ResponseEntity<List<CandidatoGestionDTO>>
+    }
+
+    class EvaluacionController <<RestController>> {
+        ' /api/evaluaciones
+        + generar(nrosCandidatos: List<String>, codigoPuesto: String, idUsuarioConsultor: String): ResponseEntity<List<CandidatoCuestionarioDTO>>
+        + buscarPorPuesto(codigoPuesto: String): ResponseEntity<List<EvaluacionDTO>>
+    }
+
+    class CuestionarioController <<RestController>> {
+        ' /api/cuestionarios
+        + iniciar(claveAcceso: String): ResponseEntity<CandidatoCuestionarioDTO>
+        + obtenerBloqueActual(idCuestionario: Long): ResponseEntity<List<PreguntaBloqueDTO>>
+        + responder(dto: RespuestaDTO): ResponseEntity<Void>
+        + avanzarBloque(idCuestionario: Long): ResponseEntity<Boolean>
+        + finalizar(idCuestionario: Long): ResponseEntity<ResultadoDTO>
+    }
+
+    class ReporteController <<RestController>> {
+        ' /api/reportes
+        + generarOrdenMerito(params: ParametrosReporteDTO): ResponseEntity<DocumentoDTO>
+        + generarExcelClaves(params: ParametrosReporteDTO): ResponseEntity<DocumentoDTO>
+    }
+}
+
+
+' ============================================================
+' 3. DTOs
+' ============================================================
+package "3. Capa de Transferencia (DTOs)" {
+
+    class CredencialesDTO <<DTO>> {
+        - usuario: String
+        - clave: String
+    }
+
+    class CredencialesCandidatoDTO <<DTO>> {
+        - tipoDocumento: String
+        - nroDocumento: String
+        - clave: String
+    }
+
+    class SesionDTO <<DTO>> {
+        - token: String
+        - rol: String
+        - expiraEn: LocalDateTime
+    }
+
+    class CompetenciaRequeridaDTO <<DTO>> {
+        - codigoCompetencia: String
+        - puntajeMinimo: Double
+    }
+
+    class CompetenciaDTO <<DTO>> {
+        - codigo: String
+        - nombre: String
+        - descripcion: String
+        - activo: Boolean
+        - tipoCompetencia: String
+        - tecnologia: String
+        - comportamiento: String
+    }
+
+    class PuestoDTO <<DTO>> {
+        - codigo: String
+        - nombre: String
+        - descripcion: String
+        - empresa: String
+        - caracteristicas: List<CompetenciaRequeridaDTO>
+    }
+
+    class FiltroPuestoDTO <<DTO>> {
+        - codigo: String
+        - nombre: String
+        - empresa: String
+        - fechaDesde: LocalDate
+        - fechaHasta: LocalDate
+    }
+
+    class FactorDTO <<DTO>> {
+        - codigo: String
+        - nombre: String
+        - descripcion: String
+        - numeroOrden: Integer
+        - activo: Boolean
+        - codigoCompetencia: String
+    }
+
+    class PreguntaDTO <<DTO>> {
+        - idPregunta: Long
+        - enunciado: String
+        - nombre: String
+        - descripcion: String
+        - codigoFactor: String
+        - idOpcionRespuesta: Long
+        - activo: Boolean
+        - ponderaciones: List<PonderacionPreguntaDTO>
+    }
+
+    class PreguntaBloqueDTO <<DTO>> {
+        - idPreguntaSeleccionada: Long
+        - orden: Integer
+        - enunciado: String
+        - opciones: List<ItemOpcionDTO>
+    }
+
+    class PonderacionPreguntaDTO <<DTO>> {
+        - idOpcion: Long
+        - ponderacion: Double
+    }
+
+    class OpcionRespuestaDTO <<DTO>> {
+        - idOpcionRespuesta: Long
+        - nombre: String
+        - descripcion: String
+        - opciones: List<ItemOpcionDTO>
+    }
+
+    class ItemOpcionDTO <<DTO>> {
+        - idOpcion: Long
+        - descripcion: String
+        - orden: Integer
+    }
+
+    class CandidatoGestionDTO <<DTO>> {
+        - nroCandidato: String
+        - apellido: String
+        - nombre: String
+    }
+
+    class CandidatoCuestionarioDTO <<DTO>> {
+        - idCuestionario: Long
+        - nombreCompleto: String
+        - claveAcceso: String
+    }
+
+    class EvaluacionDTO <<DTO>> {
+        - idEvaluacion: Long
+        - codigoPuesto: String
+        - fechaCreacion: LocalDateTime
+        - cantidadCuestionarios: Integer
+    }
+
+    class ResultadoImportacionDTO <<DTO>> {
+        - cantidadCreados: int
+        - cantidadActualizados: int
+        - cantidadEliminados: int
+    }
+
+    class ResultadoDTO <<DTO>> {
+        - idResultado: Long
+        - puntajeTotal: Double
+        - aprobado: Boolean
+    }
+
+    class RespuestaDTO <<DTO>> {
+        - idPreguntaSeleccionada: Long
+        - idOpcion: Long
+    }
+
+    class ParametrosReporteDTO <<DTO>> {
+        - codigoPuesto: String
+        - idsEvaluaciones: List<Long>
+        - formato: String
+    }
+
+    class DocumentoDTO <<DTO>> {
+        - contenido: byte[]
+        - nombreArchivo: String
+        - extension: String
+    }
+
+    class ResultadoValidacionDTO <<DTO>> {
+        - exitoso: Boolean
+        - codigo: String
+        - mensaje: String
+        - detalles: List<String>
+        - status: Integer
+        - timestamp: LocalDateTime
+        + {static} ok(): ResultadoValidacionDTO
+        + {static} error(codigo: String, mensaje: String, detalles: List<String>, status: Integer): ResultadoValidacionDTO
+    }
+}
+
+
+' ============================================================
+' 4. LOGICA - GESTORES + PATRONES
+' ============================================================
+package "4. Capa de Lógica (Gestores y Patrones)" {
+
+    class GestorAutenticacion <<Control>> {
+        + autenticarConsultor(credenciales: CredencialesDTO): SesionDTO
+        + autenticarCandidato(credenciales: CredencialesCandidatoDTO): SesionDTO
+    }
+
+    class GestorPuestos <<Control>> {
+        + crearPuesto(dto: PuestoDTO): PuestoDTO
+        + actualizarPuesto(codigo: String, dto: PuestoDTO): PuestoDTO
+        + darBajaPuesto(codigo: String, idUsuario: String): void
+        + buscarPuestos(filtro: FiltroPuestoDTO): List<PuestoDTO>
+    }
+
+    class GestorCompetencias <<Control>> {
+        + darAltaCompetencia(dto: CompetenciaDTO): CompetenciaDTO
+        + modificarCompetencia(codigo: String, dto: CompetenciaDTO): CompetenciaDTO
+        + darBajaCompetencia(codigo: String, idUsuario: String): void
+        + buscarCompetencias(nombre: String): List<CompetenciaDTO>
+    }
+
+    class GestorFactores <<Control>> {
+        + darAltaFactor(dto: FactorDTO): FactorDTO
+        + modificarFactor(codigo: String, dto: FactorDTO): FactorDTO
+        + darBajaFactor(codigo: String, idUsuario: String): void
+        + buscarFactores(competencia: String, nombre: String): List<FactorDTO>
+    }
+
+    class GestorPreguntas <<Control>> {
+        + agregarPregunta(dto: PreguntaDTO): PreguntaDTO
+        + modificarPregunta(dto: PreguntaDTO): PreguntaDTO
+        + eliminarPregunta(idPregunta: Long, idUsuario: String): void
+        + buscarPreguntas(competencia: String, factor: String, nombre: String): List<PreguntaDTO>
+        + generarPreguntaConIA(competencia: String, factor: String, descripcion: String, opciones: List<String>): PreguntaDTO
+    }
+
+    class GestorOpcionesRespuesta <<Control>> {
+        + crearOpcionRespuesta(dto: OpcionRespuestaDTO): OpcionRespuestaDTO
+        + modificarOpcionRespuesta(idOpcionRespuesta: Long, dto: OpcionRespuestaDTO): OpcionRespuestaDTO
+        + eliminarOpcionRespuesta(idOpcionRespuesta: Long, idUsuario: String): void
+        + buscarOpcionesRespuesta(nombre: String): List<OpcionRespuestaDTO>
+    }
+
+    class GestorCandidatos <<Control>> {
+        - estrategiaImportacion: EstrategiaImportacion
+        + importarCandidatos(origen: InputStream): ResultadoImportacionDTO
+        + buscarCandidatos(apellido: String, nombre: String, nroCandidato: String): List<CandidatoGestionDTO>
+    }
+
+    class GestorEvaluaciones <<Control>> {
+        + generarEvaluaciones(nrosCandidatos: List<String>, codigoPuesto: String, idUsuarioConsultor: String): List<CandidatoCuestionarioDTO>
+        + buscarEvaluacionesPorPuesto(codigoPuesto: String): List<EvaluacionDTO>
+        - validarPuestoEvaluable(puesto: Puesto): void
+    }
+
+    class GestorCuestionario <<Control>> {
+        + iniciarCuestionario(claveAcceso: String): CandidatoCuestionarioDTO
+        + obtenerBloqueActual(idCuestionario: Long): List<PreguntaBloqueDTO>
+        + guardarRespuesta(dto: RespuestaDTO): void
+        + avanzarBloque(idCuestionario: Long): Boolean
+        + finalizarCuestionario(idCuestionario: Long): ResultadoDTO
+        + procesarVencimientos(): void
+    }
+
+    class GestorReportes <<Control>> {
+        - estrategias: Map<TipoReporte, EstrategiaExportacion>
+        + generarDocumento(tipo: TipoReporte, params: ParametrosReporteDTO): DocumentoDTO
+    }
+
+    enum TipoReporte <<enumeration>> {
+        ORDEN_MERITO
+        EXCEL_CLAVES
+    }
+
+    interface InterfazGenConIA <<Interface>> {
+        + generarPregunta(competencia: String, factor: String, descripcion: String, opciones: List<String>): PreguntaDTO
+    }
+
+    ' ---------- PATRON STRATEGY (Comportamiento) ----------
+    interface EstrategiaExportacion <<Strategy>> {
+        + exportar(params: ParametrosReporteDTO): DocumentoDTO
+    }
+
+    class ExportadorOrdenMerito <<ConcreteStrategy>> {
+        + exportar(params: ParametrosReporteDTO): DocumentoDTO
+        - calcularOrdenMerito(idsEvaluaciones: List<Long>): List<Resultado>
+    }
+
+    class ExportadorExcelClaves <<ConcreteStrategy>> {
+        + exportar(params: ParametrosReporteDTO): DocumentoDTO
+    }
+
+    interface EstrategiaImportacion <<Strategy>> {
+        + importar(origen: InputStream): ResultadoImportacionDTO
+    }
+
+    class ImportadorCandidatosCSV <<ConcreteStrategy>> {
+        + importar(origen: InputStream): ResultadoImportacionDTO
+        - validarFila(campos: String[]): void
+    }
+
+    ' ---------- PATRON ADAPTER (Estructural) ----------
+    interface ProveedorAutenticacion <<Target>> {
+        + autenticar(usuario: String, clave: String): Boolean
+    }
+
+    class AdaptadorLDAP <<Adapter>> {
+        - servicio: ServicioLDAP
+        + autenticar(usuario: String, clave: String): Boolean
+        - armarDN(usuario: String): String
+    }
+
+    ' ---------- PATRON BUILDER (Creacional) ----------
+    class CuestionarioBuilder <<Builder>> {
+        - cuestionario: Cuestionario
+        - preguntasDisponibles: List<Pregunta>
+        + paraCandidato(c: Candidato): CuestionarioBuilder
+        + paraEvaluacion(e: Evaluacion): CuestionarioBuilder
+        + conTiempoMaximo(minutos: Integer): CuestionarioBuilder
+        + conPreguntasDisponibles(preguntas: List<Pregunta>): CuestionarioBuilder
+        + armarBloquesAleatorios(preguntasPorBloque: Integer): CuestionarioBuilder
+        + generarClaveAcceso(): CuestionarioBuilder
+        + build(): Cuestionario
+    }
+}
+
+
+' ============================================================
+' 5. DOMINIO (ENTIDADES) + PATRON STATE
+' ============================================================
+package "5. Capa de Dominio (Entidades)" {
+
+    abstract class Usuario <<Abstract>> {
+        - idUsuario: String
+    }
+
+    class Consultor {
+        - legajo: String
+    }
+
+    class Auditoria {
+        - idAuditoria: Long
+        - fechaHora: LocalDateTime
+        - accion: String
+        - entidad: String
+        - entidadId: String
+        + registrar(idUsuario: String, accion: String, entidad: String, entidadId: String): void
+    }
+
+    class Empresa {
+        - idEmpresa: Long
+        - nombre: String
+    }
+
+    class Puesto {
+        - codigo: String
+        - nombre: String
+        + esEvaluable(): Boolean
+    }
+
+    class CompetenciaRequerida {
+        - puntajeMinimo: Double
+    }
+
+    abstract class Competencia <<Abstract>> {
+        - codigo: String
+        - nombre: String
+        - descripcion: String
+        - activo: Boolean
+        - tipoCompetencia: String
+    }
+
+    class CompetenciaTecnica {
+        - tecnologia: String
+    }
+
+    class CompetenciaActitudinal {
+        - comportamiento: String
+    }
+
+    class Factor {
+        - codigo: String
+        - nombre: String
+        - descripcion: String
+        - numeroOrden: Integer
+        - activo: Boolean
+        - competencia: Competencia
+    }
+
+    class Pregunta <<Entity>> {
+        - idPregunta: Long
+        - nombre: String
+        - enunciado: String
+        - descripcion: String
+        - activo: Boolean
+    }
+
+    class OpcionRespuesta <<Entity>> {
+        - idOpcionRespuesta: Long
+        - nombre: String
+        - descripcion: String
+    }
+
+    class ItemOpcion <<Entity>> {
+        - idOpcion: Long
+        - descripcion: String
+        - orden: Integer
+    }
+
+    class PonderacionPregunta <<Entity>> {
+        - ponderacion: Double
+    }
+
+    class Candidato {
+        - nroCandidato: String
+        - apellido: String
+        - fechaNacimiento: LocalDate
+        - nombre: String
+        - tipoDocumento: TipoDocumento
+        - nroDocumento: String
+        - genero: String
+        - nacionalidad: String
+        - email: String
+        - escolaridad: String
+        - eliminado: Boolean
+    }
+
+    enum TipoDocumento <<enumeration>> {
+        DNI
+        LE
+        LC
+        PP
+    }
+
+    class Evaluacion <<Entity>> {
+        - idEvaluacion: Long
+        - fechaCreacion: LocalDateTime
+    }
+
+    class Cuestionario {
+        - id: Long
+        - claveAcceso: String
+        - fechaInicio: LocalDateTime
+        - fechaFin: LocalDateTime
+        - tiempoMaximo: Integer
+        - cantidadAccesos: Integer
+        - ultimoIngreso: LocalDateTime
+        - estado: EstadoCuestionarioState
+        + iniciar(): void
+        + registrarRespuesta(): void
+        + vencer(): void
+        + finalizar(): void
+        + cambiarEstado(nuevo: EstadoCuestionarioState): void
+        + estaVencido(): Boolean
+        + avanzarSiguienteBloque(): void
+        + calcularPuntajeTotal(): Double
+    }
+
+    ' ---------- PATRON STATE (Comportamiento) ----------
+    abstract class EstadoCuestionarioState <<State>> {
+        + {abstract} getCodigo(): String
+        + puedeIniciar(): Boolean
+        + iniciar(c: Cuestionario): void
+        + registrarRespuesta(c: Cuestionario): void
+        + vencer(c: Cuestionario): void
+        + finalizar(c: Cuestionario): void
+    }
+
+    class EstadoActivo <<ConcreteState>> {
+        + puedeIniciar(): Boolean
+        + iniciar(c: Cuestionario): void
+        + vencer(c: Cuestionario): void
+    }
+
+    class EstadoEnProceso <<ConcreteState>> {
+        + registrarRespuesta(c: Cuestionario): void
+        + vencer(c: Cuestionario): void
+        + finalizar(c: Cuestionario): void
+    }
+
+    class EstadoCompleto <<ConcreteState>> {
+    }
+
+    class EstadoIncompleto <<ConcreteState>> {
+    }
+
+    class EstadoSinContestar <<ConcreteState>> {
+    }
+
+    class BloqueCuestionario {
+        - id: Long
+        - numero: Integer
+        - completado: Boolean
+    }
+
+    class PreguntaSeleccionada <<Entity>> {
+        - id: Long
+        - orden: Integer
+    }
+
+    class RespuestaCandidato {
+        - id: Long
+        - fechaRespuesta: LocalDateTime
+    }
+
+    class Resultado {
+        - id: Long
+        - fechaCalculo: LocalDateTime
+        + evaluarAprobacion(puesto: Puesto): Boolean
+    }
+
+    class ResultadoCompetencia {
+        - puntajeObtenido: Double
+        + calcularPuntaje(factores: List<ResultadoFactor>): void
+    }
+
+    class ResultadoFactor {
+        - puntajeObtenido: Double
+        + calcularPuntaje(respuestas: List<RespuestaCandidato>): void
+    }
+}
+
+
+' ============================================================
+' 6. PERSISTENCIA (DAOs)
+' ============================================================
+package "6. Capa de Persistencia (DAOs)" {
+
+    interface PuestoDAO <<DAO>> {
+        + guardar(p: Puesto): void
+        + actualizar(p: Puesto): void
+        + eliminar(codigo: String): void
+        + buscarPorCodigo(codigo: String): Puesto
+        + buscar(codigo: String, nombre: String, empresa: String): List<Puesto>
+        + tieneEvaluacionesAsociadas(codigo: String): Boolean
+    }
+
+    interface EmpresaDAO <<DAO>> {
+        + buscarTodas(): List<Empresa>
+    }
+
+    interface CompetenciaRequeridaDAO <<DAO>> {
+        + guardar(cr: CompetenciaRequerida): void
+        + actualizar(cr: CompetenciaRequerida): void
+        + eliminar(codigoPuesto: String, codigoCompetencia: String): void
+        + buscarPorPuesto(codigoPuesto: String): List<CompetenciaRequerida>
+    }
+
+    interface CompetenciaDAO <<DAO>> {
+        + guardar(c: Competencia): void
+        + actualizar(c: Competencia): void
+        + desactivar(codigo: String): void
+        + buscarPorCodigo(codigo: String): Competencia
+        + buscar(nombre: String): List<Competencia>
+        + estaEnUso(codigo: String): Boolean
+    }
+
+    interface FactorDAO <<DAO>> {
+        + guardar(f: Factor): void
+        + actualizar(f: Factor): void
+        + desactivar(codigo: String): void
+        + buscarPorCodigo(codigo: String): Factor
+        + buscar(competencia: String, nombre: String): List<Factor>
+    }
+
+    interface PreguntaDAO <<DAO>> {
+        + guardar(p: Pregunta): void
+        + actualizar(p: Pregunta): void
+        + desactivar(idPregunta: Long): void
+        + buscarPorId(idPregunta: Long): Pregunta
+        + buscarPorFactor(idFactor: String): List<Pregunta>
+        + buscar(competencia: String, factor: String, nombre: String): List<Pregunta>
+    }
+
+    interface OpcionRespuestaDAO <<DAO>> {
+        + guardar(c: OpcionRespuesta): void
+        + actualizar(c: OpcionRespuesta): void
+        + eliminar(idOpcionRespuesta: Long): void
+        + buscarPorId(idOpcionRespuesta: Long): OpcionRespuesta
+        + buscar(nombre: String): List<OpcionRespuesta>
+        + estaEnUso(idOpcionRespuesta: Long): Boolean
+    }
+
+    interface CandidatoDAO <<DAO>> {
+        + guardar(c: Candidato): void
+        + actualizar(c: Candidato): void
+        + eliminar(c: Candidato): void
+        + buscarPorNro(nro: String): Candidato
+        + buscar(apellido: String, nombre: String, nroCandidato: String): List<Candidato>
+    }
+
+    interface CuestionarioDAO <<DAO>> {
+        + guardar(c: Cuestionario): void
+        + actualizar(c: Cuestionario): void
+        + buscarPorId(id: Long): Cuestionario
+        + buscarPorClave(claveAcceso: String): Cuestionario
+        + buscarNoFinalizados(): List<Cuestionario>
+    }
+
+    interface AuditoriaDAO <<DAO>> {
+        + guardar(a: Auditoria): void
+    }
+
+    interface EvaluacionDAO <<DAO>> {
+        + guardar(e: Evaluacion): void
+        + buscarPorId(id: Long): Evaluacion
+        + buscarPorPuesto(codigoPuesto: String): List<Evaluacion>
+    }
+
+    interface ResultadoDAO <<DAO>> {
+        + guardar(r: Resultado): void
+        + buscarPorCuestionario(idCuestionario: Long): Resultado
+        + listarPorPuesto(codigoPuesto: String): List<Resultado>
+    }
+
+    interface ConsultorDAO <<DAO>> {
+        + buscarPorId(idUsuario: String): Optional<Consultor>
+    }
+}
+
+
+' ============================================================
+' 7. INFRAESTRUCTURA EXTERNA
+' ============================================================
+package "7. Infraestructura Externa" {
+
+    class ServicioIA {
+        - id: Long
+        - nombreIA: String
+        - conectarAPI(): void
+        - autenticarServicio(): Boolean
+        + generarPregunta(competencia: String, factor: String, descripcion: String, opciones: List<String>): PreguntaDTO
+    }
+
+    class ServicioLDAP <<Adaptee>> {
+        + bind(dn: String, password: String): Boolean
+    }
+}
+
+
+' ============================================================
+' 8. EXCEPCIONES
+' ============================================================
+package "8. Manejo de Excepciones" {
+
+    abstract class DominioException <<Exception>> {
+        - codigo: String
+        + getCodigo(): String
+        + getMessage(): String
+    }
+
+    class ReglaNegocioException <<Exception>> {
+    }
+
+    class RecursoNoEncontradoException <<Exception>> {
+    }
+
+    class AutenticacionException <<Exception>> {
+    }
+
+    class GlobalExceptionHandler <<RestControllerAdvice>> {
+        ' @ExceptionHandler centralizado (evita repetirlo en los 10 controladores)
+        + handleReglaNegocio(ex: ReglaNegocioException): ResponseEntity<ResultadoValidacionDTO>
+        + handleNoEncontrado(ex: RecursoNoEncontradoException): ResponseEntity<ResultadoValidacionDTO>
+        + handleAutenticacion(ex: AutenticacionException): ResponseEntity<ResultadoValidacionDTO>
+        + handleValidacionEntrada(ex: MethodArgumentNotValidException): ResponseEntity<ResultadoValidacionDTO>
+        + handleGenerico(ex: Exception): ResponseEntity<ResultadoValidacionDTO>
+    }
+}
+
+
+' ============================================================
+' NOTAS
+' ============================================================
+note right of Competencia
+  JPA: @Inheritance(strategy = SINGLE_TABLE)
+  @DiscriminatorColumn(name = "tipo_competencia")
+  Valores: TECNICA / ACTITUDINAL
+end note
+
+note right of PonderacionPregunta
+  PK compuesta (id_pregunta, id_item_opcion):
+  @EmbeddedId PonderacionPreguntaId (sin id propio)
+end note
+
+note right of CompetenciaRequerida
+  PK compuesta (codigo_puesto, codigo_competencia):
+  @EmbeddedId CompetenciaRequeridaId (tabla puesto_competencia)
+end note
+
+note right of EstadoCuestionarioState
+  Persistencia: columna cuestionario.estado
+  guarda getCodigo() (ACTIVO, EN_PROCESO, COMPLETO,
+  INCOMPLETO, SIN_CONTESTAR) via AttributeConverter.
+  iniciar/registrarRespuesta/vencer/finalizar tienen
+  implementacion por defecto que lanza ReglaNegocioException;
+  cada subclase sobrescribe solo sus transiciones validas.
+end note
+
+note bottom of GestorPuestos
+  Los gestores (@Service) validan las reglas de negocio y lanzan
+  subclases de DominioException (RuntimeException):
+  ReglaNegocio / RecursoNoEncontrado / Autenticacion.
+  GlobalExceptionHandler las captura y arma el
+  ResultadoValidacionDTO dentro de un ResponseEntity.
+end note
+
+note bottom of GlobalExceptionHandler
+  Mapeo HTTP:
+  ReglaNegocioException -> 400/409
+  RecursoNoEncontradoException -> 404
+  AutenticacionException -> 401
+  MethodArgumentNotValidException (@Valid) -> 400
+  Exception -> 500
+  Exito: ResponseEntity<DTO> (200/201). Bajas: ResponseEntity<Void> (204).
+end note
+
+
+' ============================================================
+' RELACIONES FRONTEND -> API (HTTP/JSON)
+' ============================================================
+PantallaLogin .down.> AuthController : <<HTTP>>
+PantallaPuestos .down.> PuestoController : <<HTTP>>
+PantallaCompetencias .down.> CompetenciaController : <<HTTP>>
+PantallaFactores .down.> FactorController : <<HTTP>>
+PantallaPreguntas .down.> PreguntaController : <<HTTP>>
+PantallaOpcionesPregunta .down.> OpcionRespuestaController : <<HTTP>>
+PantallaCandidatos .down.> CandidatoController : <<HTTP>>
+PantallaCandidatos .down.> EvaluacionController : <<HTTP>>
+PantallaCandidatos .down.> ReporteController : <<HTTP>>
+PantallaCuestionario .down.> CuestionarioController : <<HTTP>>
+PantallaReportes .down.> ReporteController : <<HTTP>>
+PantallaReportes .down.> PuestoController : <<HTTP>>
+PantallaReportes .down.> EvaluacionController : <<HTTP>>
+
+PantallaAutenticacion .down.> PantallaLogin
+
+' ============================================================
+' RELACIONES FRONTEND -> DTO
+' ============================================================
+PantallaLogin .down.> CredencialesDTO
+PantallaLogin .down.> CredencialesCandidatoDTO
+PantallaPuestos .down.> PuestoDTO
+PantallaPuestos .down.> FiltroPuestoDTO
+PantallaCompetencias .down.> CompetenciaDTO
+PantallaFactores .down.> FactorDTO
+PantallaPreguntas .down.> PreguntaDTO
+PantallaPreguntas .down.> PonderacionPreguntaDTO
+PantallaOpcionesPregunta .down.> OpcionRespuestaDTO
+PantallaOpcionesPregunta .down.> ItemOpcionDTO
+PantallaCandidatos .down.> CandidatoGestionDTO
+PantallaCandidatos .down.> ResultadoImportacionDTO
+PantallaCuestionario .down.> CandidatoCuestionarioDTO
+PantallaCuestionario .down.> RespuestaDTO
+PantallaCuestionario .down.> PreguntaBloqueDTO
+PantallaCuestionario .down.> ResultadoDTO
+PantallaReportes .down.> FiltroPuestoDTO
+PantallaReportes .down.> EvaluacionDTO
+PantallaReportes .down.> DocumentoDTO
+
+' ============================================================
+' RELACIONES CONTROLLERS -> GESTORES
+' ============================================================
+AuthController .down.> GestorAutenticacion
+PuestoController .down.> GestorPuestos
+CompetenciaController .down.> GestorCompetencias
+FactorController .down.> GestorFactores
+PreguntaController .down.> GestorPreguntas
+OpcionRespuestaController .down.> GestorOpcionesRespuesta
+CandidatoController .down.> GestorCandidatos
+EvaluacionController .down.> GestorEvaluaciones
+CuestionarioController .down.> GestorCuestionario
+ReporteController .down.> GestorReportes
+
+ReporteController .up.> ParametrosReporteDTO
+ReporteController .up.> DocumentoDTO
+AuthController .up.> SesionDTO
+EvaluacionController .up.> EvaluacionDTO
+GlobalExceptionHandler .up.> ResultadoValidacionDTO
+
+' ============================================================
+' RELACIONES GESTORES -> DTO
+' ============================================================
+PuestoDTO "1" *-down- "1..*" CompetenciaRequeridaDTO
+PreguntaDTO "1" *-down- "2..*" PonderacionPreguntaDTO
+OpcionRespuestaDTO "1" *-down- "2..*" ItemOpcionDTO
+PreguntaBloqueDTO "1" o-down- "2..*" ItemOpcionDTO
+
+GestorAutenticacion .up.> CredencialesDTO
+GestorAutenticacion .up.> CredencialesCandidatoDTO
+GestorAutenticacion .up.> SesionDTO
+GestorPuestos .up.> PuestoDTO
+GestorPuestos .up.> FiltroPuestoDTO
+GestorCompetencias .up.> CompetenciaDTO
+GestorFactores .up.> FactorDTO
+GestorPreguntas .up.> PreguntaDTO
+GestorOpcionesRespuesta .up.> OpcionRespuestaDTO
+GestorCandidatos .up.> CandidatoGestionDTO
+GestorCandidatos .up.> ResultadoImportacionDTO
+GestorEvaluaciones .up.> EvaluacionDTO
+GestorEvaluaciones .up.> CandidatoCuestionarioDTO
+GestorCuestionario .up.> RespuestaDTO
+GestorCuestionario .up.> PreguntaBloqueDTO
+GestorCuestionario .up.> CandidatoCuestionarioDTO
+GestorCuestionario .up.> ResultadoDTO
+GestorReportes .up.> ParametrosReporteDTO
+GestorReportes .up.> DocumentoDTO
+
+' ============================================================
+' RELACIONES ENTRE GESTORES / INTERFACES / PATRONES
+' ============================================================
+GestorPreguntas .up.> InterfazGenConIA
+ServicioIA .up.|> InterfazGenConIA
+
+' Strategy
+GestorReportes "1" o-down- "2" EstrategiaExportacion
+GestorReportes .right.> TipoReporte
+ExportadorOrdenMerito .up.|> EstrategiaExportacion
+ExportadorExcelClaves .up.|> EstrategiaExportacion
+GestorCandidatos "1" o-down- "1" EstrategiaImportacion
+ImportadorCandidatosCSV .up.|> EstrategiaImportacion
+
+' Adapter
+GestorAutenticacion .down.> ProveedorAutenticacion
+AdaptadorLDAP .up.|> ProveedorAutenticacion
+AdaptadorLDAP "1" o-down- "1" ServicioLDAP
+
+' Builder
+GestorEvaluaciones .down.> CuestionarioBuilder
+CuestionarioBuilder .down.> Cuestionario : <<crea>>
+
+' State
+Cuestionario "1" o-down- "1" EstadoCuestionarioState
+EstadoCuestionarioState <|-down- EstadoActivo
+EstadoCuestionarioState <|-down- EstadoEnProceso
+EstadoCuestionarioState <|-down- EstadoCompleto
+EstadoCuestionarioState <|-down- EstadoIncompleto
+EstadoCuestionarioState <|-down- EstadoSinContestar
+GestorCuestionario .down.> Cuestionario
+
+' ============================================================
+' RELACIONES GESTORES / ESTRATEGIAS -> DAO
+' ============================================================
+GestorPuestos .down.> EmpresaDAO
+GestorPuestos .down.> PuestoDAO
+GestorPuestos .down.> CompetenciaDAO
+GestorPuestos .down.> CompetenciaRequeridaDAO
+GestorPuestos .down.> AuditoriaDAO
+
+GestorCompetencias .down.> CompetenciaDAO
+GestorCompetencias .down.> AuditoriaDAO
+
+GestorFactores .down.> CompetenciaDAO
+GestorFactores .down.> FactorDAO
+GestorFactores .down.> PreguntaDAO
+GestorFactores .down.> AuditoriaDAO
+
+GestorPreguntas .down.> CompetenciaDAO
+GestorPreguntas .down.> FactorDAO
+GestorPreguntas .down.> PreguntaDAO
+GestorPreguntas .down.> OpcionRespuestaDAO
+GestorPreguntas .down.> AuditoriaDAO
+
+GestorOpcionesRespuesta .down.> OpcionRespuestaDAO
+GestorOpcionesRespuesta .down.> AuditoriaDAO
+
+GestorCandidatos .down.> CandidatoDAO
+ImportadorCandidatosCSV .down.> CandidatoDAO
+
+GestorEvaluaciones .down.> CandidatoDAO
+GestorEvaluaciones .down.> PuestoDAO
+GestorEvaluaciones .down.> PreguntaDAO
+GestorEvaluaciones .down.> EvaluacionDAO
+GestorEvaluaciones .down.> CuestionarioDAO
+GestorEvaluaciones .down.> ConsultorDAO
+
+GestorCuestionario .down.> CuestionarioDAO
+GestorCuestionario .down.> PuestoDAO
+GestorCuestionario .down.> ResultadoDAO
+
+ExportadorOrdenMerito .down.> ResultadoDAO
+ExportadorOrdenMerito .down.> EvaluacionDAO
+ExportadorOrdenMerito .down.> PuestoDAO
+ExportadorOrdenMerito .down.> CandidatoDAO
+
+ExportadorExcelClaves .down.> EvaluacionDAO
+ExportadorExcelClaves .down.> CuestionarioDAO
+ExportadorExcelClaves .down.> CandidatoDAO
+
+GestorAutenticacion .down.> CandidatoDAO
+GestorAutenticacion .down.> CuestionarioDAO
+
+' ============================================================
+' RELACIONES DAO -> ENTIDADES
+' ============================================================
+EmpresaDAO .down.> Empresa
+PuestoDAO .down.> Puesto
+CompetenciaRequeridaDAO .down.> CompetenciaRequerida
+CompetenciaDAO .down.> Competencia
+FactorDAO .down.> Factor
+PreguntaDAO .down.> Pregunta
+OpcionRespuestaDAO .down.> OpcionRespuesta
+CandidatoDAO .down.> Candidato
+CuestionarioDAO .down.> Cuestionario
+AuditoriaDAO .down.> Auditoria
+EvaluacionDAO .down.> Evaluacion
+ResultadoDAO .down.> Resultado
+ConsultorDAO .down.> Consultor
+
+' ============================================================
+' RELACIONES DEL MODELO DE DOMINIO
+' ============================================================
+Usuario <|-down- Consultor
+Competencia <|-down- CompetenciaTecnica
+Competencia <|-down- CompetenciaActitudinal
+
+Empresa "1" -down- "0..*" Puesto
+Puesto "1" -down- "1..*" CompetenciaRequerida
+CompetenciaRequerida "0..*" -down-> "1" Competencia
+Competencia "1" -down- "0..*" Factor
+Factor "1" -down- "0..*" Pregunta
+
+Pregunta "0..*" -down-> "1" OpcionRespuesta
+OpcionRespuesta "1" -down- "2..*" ItemOpcion
+
+Pregunta "1" *-down- "2..*" PonderacionPregunta
+PonderacionPregunta "0..*" -down-> "1" ItemOpcion
+
+Candidato "1" -down- "0..*" Cuestionario
+Evaluacion "1" -down- "1..*" Cuestionario
+Evaluacion "0..*" -down-> "1" Puesto
+Evaluacion "0..*" -down-> "1" Consultor
+
+Cuestionario "1" *-down- "1..*" BloqueCuestionario
+BloqueCuestionario "1" *-down- "1..*" PreguntaSeleccionada
+PreguntaSeleccionada "0..*" -down-> "1" Pregunta
+
+PreguntaSeleccionada "1" -down- "0..1" RespuestaCandidato
+RespuestaCandidato "0..*" -down-> "1" ItemOpcion
+
+Cuestionario "1" *-down- "0..1" Resultado
+Resultado "1" -down- "1..*" ResultadoCompetencia
+ResultadoCompetencia "1" -down- "1..*" ResultadoFactor
+ResultadoCompetencia "0..*" -down-> "1" Competencia
+ResultadoFactor "0..*" -down-> "1" Factor
+
+Auditoria "0..*" --> "1" Usuario
+
+Evaluacion -[hidden]down-> Candidato
+
+' ============================================================
+' RELACIONES DE EXCEPCIONES
+' ============================================================
+DominioException <|-down- ReglaNegocioException
+DominioException <|-down- RecursoNoEncontradoException
+DominioException <|-down- AutenticacionException
+
+GlobalExceptionHandler .down.> ReglaNegocioException
+GlobalExceptionHandler .down.> RecursoNoEncontradoException
+GlobalExceptionHandler .down.> AutenticacionException
+
+GestorAutenticacion .right.> AutenticacionException : <<throws>>
+GestorPuestos .right.> ReglaNegocioException : <<throws>>
+GestorCuestionario .right.> ReglaNegocioException : <<throws>>
+GestorCuestionario .right.> RecursoNoEncontradoException : <<throws>>
+EstadoCuestionarioState .right.> ReglaNegocioException : <<throws>>
+
+@enduml

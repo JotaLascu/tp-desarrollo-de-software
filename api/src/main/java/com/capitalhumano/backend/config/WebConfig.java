@@ -1,0 +1,27 @@
+package com.capitalhumano.backend.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/** CORS para el frontend Next.js y habilitacion de tareas programadas (vencimiento de cuestionarios). */
+@Configuration
+@EnableScheduling
+public class WebConfig implements WebMvcConfigurer {
+
+    private final String[] origenesPermitidos;
+
+    public WebConfig(@Value("${capitalhumano.cors.origenes:http://localhost:3000}") String[] origenesPermitidos) {
+        this.origenesPermitidos = origenesPermitidos;
+    }
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/api/**")
+                .allowedOrigins(origenesPermitidos)
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*");
+    }
+}

@@ -1,0 +1,196 @@
+@startuml
+title CU026 - Completar Cuestionario
+
+skinparam SequenceParticipantBackgroundColor #FFFFFF
+skinparam SequenceParticipantBorderColor #000000
+
+footbox on
+
+actor Candidato
+participant "UI : PantallaCuestionario" as UI
+participant "GestorCuestionario" as Gestor
+participant "CuestionarioDAO" as CuestDAO
+participant "PuestoDAO" as PuestoDAO
+participant "PreguntaDAO" as PregDAO
+participant "ResultadoDAO" as ResDAO
+
+' --- INGRESO Y VERIFICACIÓN DEL ESTADO DEL CUESTIONARIO ---
+Candidato -> UI : Ingresa al cuestionario asignado (ya autenticado)
+activate UI
+
+UI -> Gestor : iniciarCuestionario(claveAcceso)
+activate Gestor
+Gestor -> CuestDAO : buscarPorClave(claveAcceso)
+activate CuestDAO
+CuestDAO --> Gestor : Cuestionario
+deactivate CuestDAO
+
+Gestor -> "cuestionario : Cuestionario" : estaVencido()
+"cuestionario : Cuestionario" --> Gestor : Boolean
+
+alt Tiempo máximo superado o cantidad máxima de accesos excedida (1.A / 1.B)
+    Gestor -> Gestor : procesarVencimientos()
+    note right
+        ACTIVO -> SIN_CONTESTAR
+        EN_PROCESO -> INCOMPLETO
+        Actualiza fecha y hora del estado
+    end note
+    Gestor -> CuestDAO : actualizar(cuestionario)
+    activate CuestDAO
+    CuestDAO --> Gestor : void
+    deactivate CuestDAO
+    Gestor --> UI : null (cuestionario no disponible)
+    deactivate Gestor
+    UI --> Candidato : Avisa la situación. Fin del CU.
+
+else Cuestionario EN_PROCESO, ya había ingresado (1.C)
+    Gestor -> CuestDAO : actualizar(cuestionario)
+    activate CuestDAO
+    CuestDAO --> Gestor : void
+    deactivate CuestDAO
+    Gestor --> UI : CandidatoCuestionarioDTO + List<PreguntaDTO> del primer bloque sin responder
+    deactivate Gestor
+    UI --> Candidato : Presenta el bloque pendiente
+    note right of UI
+        Continúa en el paso 5 del flujo
+        principal (ver "Responder bloques")
+    end note
+
+else Cuestionario ACTIVO (primer ingreso)
+    Gestor --> UI : CandidatoCuestionarioDTO
+    deactivate Gestor
+    UI --> Candidato : Presenta "Cuestionario - Instrucciones" con botones "Aceptar" y "Cancelar"
+
+    alt Presiona "Cancelar" (2.A)
+        Candidato -> UI : Presiona "Cancelar"
+        UI --> Candidato : Fin del CU.
+
+    else Presiona "Aceptar"
+        Candidato -> UI : Lee las instrucciones y presiona "Aceptar"
+
+        ' --- ARMADO DEL CUESTIONARIO ---
+        UI -> Gestor : armarCuestionario(idCuestionario)
+        activate Gestor
+        Gestor -> PuestoDAO : buscarPorCodigo(codigoPuesto)
+        activate PuestoDAO
+        PuestoDAO --> Gestor : Puesto
+        deactivate PuestoDAO
+
+        loop Por cada competencia del puesto y por cada uno de sus factores
+            Gestor -> PregDAO : buscarPorFactor(codigoFactor)
+            activate PregDAO
+            PregDAO --> Gestor : List<Pregunta>
+            deactivate PregDAO
+            note right
+                Solo factores con al menos 2 preguntas.
+                Se eligen 2 al azar por factor.
+            end note
+        end
+
+        Gestor -> Gestor : armarBloques(preguntasElegidas)
+        note right
+            Mezcla aleatoria y agrupa en bloques
+            según el parámetro de preguntas por paso
+        end note
+        Gestor -> CuestDAO : actualizar(cuestionario)
+        note right
+            Guarda preguntas y bloques, registra
+            fecha/hora de inicio y estado EN_PROCESO
+        end note
+        activate CuestDAO
+        CuestDAO --> Gestor : void
+        deactivate CuestDAO
+        Gestor --> UI : List<PreguntaDTO> del primer bloque
+        deactivate Gestor
+        UI --> Candidato : Presenta el primer bloque del wizard
+
+        ' --- RESPONDER BLOQUES ---
+        loop Responder bloques (pasos 5 a 8)
+            Candidato -> UI : Contesta las preguntas del bloque y presiona "Siguiente" (o "Finalizar")
+            UI -> UI : tomarRespuesta() por cada pregunta
+
+            UI -> Gestor : validarBloqueCompleto(respuestasDTO)
+            activate Gestor
+            Gestor --> UI : Boolean (isCompleto)
+            deactivate Gestor
+
+            alt No respondió todas las preguntas del bloque (6.A)
+                UI --> Candidato : Muestra error de preguntas sin responder.\nMantiene las respuestas dadas y vuelve al paso 5.
+            else Respondió todas las preguntas
+                loop Por cada respuesta del bloque
+                    UI -> Gestor : guardarRespuesta(respuestaDTO)
+                    activate Gestor
+                    Gestor -> PregDAO : buscarPorId(idPregunta)
+                    activate PregDAO
+                    PregDAO --> Gestor : Pregunta
+                    deactivate PregDAO
+                    Gestor -> "respuesta : RespuestaCandidato" ** : <<create>>
+                    Gestor --> UI : void
+                    deactivate Gestor
+                end
+
+                UI -> Gestor : avanzarBloque(idCuestionario)
+                activate Gestor
+                Gestor -> "cuestionario : Cuestionario" : avanzarSiguienteBloque()
+                Gestor -> CuestDAO : actualizar(cuestionario)
+                note right
+                    Guarda el bloque contestado
+                    y el avance de bloque (paso 7)
+                end note
+                activate CuestDAO
+                CuestDAO --> Gestor : void
+                deactivate CuestDAO
+
+                alt Existen más bloques de preguntas (8.A)
+                    Gestor --> UI : Boolean(true) + List<PreguntaDTO> del siguiente bloque
+                    deactivate Gestor
+                    UI --> Candidato : Presenta el siguiente bloque. Continúa en el paso 5.
+
+                else Era el último bloque (paso 8)
+                    Gestor --> UI : Boolean(false)
+                    deactivate Gestor
+
+                    ' --- CÁLCULO DEL RESULTADO Y CIERRE ---
+                    UI -> Gestor : finalizarCuestionario(idCuestionario)
+                    activate Gestor
+                    Gestor -> "resultado : Resultado" ** : <<create>>(cuestionario)
+
+                    loop Por cada competencia evaluada
+                        loop Por cada factor de la competencia
+                            Gestor -> "resultadoFactor : ResultadoFactor" : calcularPuntaje(respuestas)
+                        end
+                        Gestor -> "resultadoCompetencia : ResultadoCompetencia" : calcularPuntaje(resultadosFactor)
+                    end
+
+                    Gestor -> "cuestionario : Cuestionario" : calcularPuntajeTotal()
+                    "cuestionario : Cuestionario" --> Gestor : Double
+                    Gestor -> "resultado : Resultado" : evaluarAprobacion(puesto)
+                    note right
+                        El puesto se obtiene de la Evaluación del cuestionario.
+                        Compara el puntaje de cada competencia con el
+                        puntaje mínimo requerido en el puesto.
+                    end note
+                    "resultado : Resultado" --> Gestor : Boolean
+                    Gestor -> "cuestionario : Cuestionario" : finalizar()
+                    note right: Estado COMPLETO
+
+                    Gestor -> ResDAO : guardar(resultado)
+                    activate ResDAO
+                    ResDAO --> Gestor : void
+                    deactivate ResDAO
+                    Gestor -> CuestDAO : actualizar(cuestionario)
+                    activate CuestDAO
+                    CuestDAO --> Gestor : void
+                    deactivate CuestDAO
+
+                    Gestor --> UI : void
+                    deactivate Gestor
+                    UI --> Candidato : Mensaje: el cuestionario fue completado con éxito. Fin del CU.
+                end
+            end
+        end
+    end
+end
+
+deactivate UI
+@enduml
