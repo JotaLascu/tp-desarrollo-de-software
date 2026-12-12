@@ -3,6 +3,7 @@ package com.capitalhumano.backend.gestores;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,8 +36,8 @@ public class GestorFactores {
             throw new ReglaNegocioException("Debe enviar los datos del factor.");
         }
         List<String> errores = new ArrayList<>();
-        String codigo = ValidadorCampos.limpiar(dto.getCodigo());
-        String nombre = ValidadorCampos.limpiar(dto.getNombre());
+        String codigo = mayusculas(ValidadorCampos.limpiar(dto.getCodigo()));
+        String nombre = mayusculas(ValidadorCampos.limpiar(dto.getNombre()));
         ValidadorCampos.requerido(errores, codigo, "el código");
         ValidadorCampos.maximo(errores, codigo, 50, "El código");
         ValidadorCampos.requerido(errores, nombre, "el nombre");
@@ -53,8 +54,11 @@ public class GestorFactores {
             throw new RecursoNoEncontradoException(
                     "La competencia " + dto.getCodigoCompetencia() + " no existe o está inactiva.");
         }
-        if (factorDAO.buscarPorCodigo(codigo) != null) {
-            errores.add("Ya existe un factor con el código " + codigo + ".");
+        Factor existente = factorDAO.buscarPorCodigo(codigo);
+        if (existente != null) {
+            errores.add(Boolean.TRUE.equals(existente.getActivo())
+                    ? "Ya existe un factor con el código " + codigo + "."
+                    : "El código " + codigo + " pertenece a un factor dado de baja y no puede reutilizarse.");
         }
         if (existeNombre(nombre, null)) {
             errores.add("Ya existe un factor con el nombre '" + nombre + "'.");
@@ -78,7 +82,7 @@ public class GestorFactores {
     public FactorDTO modificarFactor(String codigo, FactorDTO dto) {
         Factor factor = obtenerActivo(codigo);
         List<String> errores = new ArrayList<>();
-        String nombre = ValidadorCampos.limpiar(dto.getNombre());
+        String nombre = mayusculas(ValidadorCampos.limpiar(dto.getNombre()));
         ValidadorCampos.requerido(errores, nombre, "el nombre");
         ValidadorCampos.maximo(errores, nombre, 150, "El nombre");
         ValidadorCampos.maximo(errores, dto.getDescripcion(), 500, "La descripción");
@@ -120,12 +124,14 @@ public class GestorFactores {
 
     private boolean existeNombre(String nombre, String codigoExcluido) {
         return factorDAO.buscar("", nombre).stream()
+                .filter(f -> Boolean.TRUE.equals(f.getActivo()))
                 .anyMatch(f -> f.getNombre().equalsIgnoreCase(nombre)
                         && (codigoExcluido == null || !f.getCodigo().equals(codigoExcluido)));
     }
 
     private boolean ordenOcupado(String codigoCompetencia, Integer orden, String codigoExcluido) {
         return factorDAO.buscarPorCompetencia(codigoCompetencia).stream()
+                .filter(f -> Boolean.TRUE.equals(f.getActivo()))
                 .anyMatch(f -> f.getNumeroOrden().equals(orden)
                         && (codigoExcluido == null || !f.getCodigo().equals(codigoExcluido)));
     }
@@ -147,5 +153,8 @@ public class GestorFactores {
         dto.setActivo(f.getActivo());
         dto.setCodigoCompetencia(f.getCompetencia() != null ? f.getCompetencia().getCodigo() : null);
         return dto;
+    }
+    private String mayusculas(String s) {
+        return s == null ? null : s.toUpperCase(Locale.ROOT);
     }
 }

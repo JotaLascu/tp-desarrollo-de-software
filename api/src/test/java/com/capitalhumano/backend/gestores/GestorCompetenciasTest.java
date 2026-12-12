@@ -90,7 +90,7 @@ class GestorCompetenciasTest {
     @Test
     void altaConCodigoONombreDuplicadoEsRechazada() {
         when(dao.buscarPorCodigo("JAVA")).thenReturn(Fixtures.competencia("JAVA", "x"));
-        when(dao.buscar("Java avanzado")).thenReturn(List.of(Fixtures.competencia("OTRO", "java AVANZADO")));
+        when(dao.buscar("JAVA AVANZADO")).thenReturn(List.of(Fixtures.competencia("OTRO", "java AVANZADO")));
         ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
                 () -> gestor.darAltaCompetencia(dtoTecnica()));
         assertEquals(2, ex.getDetalles().size());
@@ -105,7 +105,7 @@ class GestorCompetenciasTest {
         d.setNombre("Java 2");
         d.setTecnologia("Kotlin");
         CompetenciaDTO r = gestor.modificarCompetencia("JAVA", d);
-        assertEquals("Java 2", r.getNombre());
+        assertEquals("JAVA 2", r.getNombre());
         assertEquals("Kotlin", r.getTecnologia());
         verify(dao).actualizar(existente);
     }
@@ -137,7 +137,7 @@ class GestorCompetenciasTest {
     void modificarConNombreDeOtraCompetenciaEsRechazado() {
         Competencia existente = Fixtures.competencia("JAVA", "Java");
         when(dao.buscarPorCodigo("JAVA")).thenReturn(existente);
-        when(dao.buscar("Repetido")).thenReturn(List.of(Fixtures.competencia("OTRA", "Repetido")));
+        when(dao.buscar("REPETIDO")).thenReturn(List.of(Fixtures.competencia("OTRA", "Repetido")));
         CompetenciaDTO d = dtoTecnica();
         d.setNombre("Repetido");
         assertThrows(ReglaNegocioException.class, () -> gestor.modificarCompetencia("JAVA", d));

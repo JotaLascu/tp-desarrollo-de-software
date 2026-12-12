@@ -107,7 +107,7 @@ class GestorPuestosTest {
         when(puestoDAO.buscarPorCodigo("DEV")).thenReturn(Fixtures.puestoEvaluable());
         Puesto otro = Fixtures.puestoEvaluable();
         otro.setCodigo("OTRO");
-        when(puestoDAO.buscar("", "Desarrollador", "")).thenReturn(List.of(otro));
+        when(puestoDAO.buscar("", "DESARROLLADOR", "")).thenReturn(List.of(otro));
         ReglaNegocioException ex = assertThrows(ReglaNegocioException.class, () -> gestor.crearPuesto(dto()));
         assertEquals(2, ex.getDetalles().size());
         verify(puestoDAO, never()).guardar(any());
@@ -121,7 +121,7 @@ class GestorPuestosTest {
         PuestoDTO d = dto();
         d.setNombre("Nuevo");
         PuestoDTO r = gestor.actualizarPuesto("DEV", d);
-        assertEquals("Nuevo", r.getNombre());
+        assertEquals("NUEVO", r.getNombre());
         assertEquals(2, r.getCaracteristicas().size());
         verify(puestoDAO).actualizar(p);
     }
@@ -137,7 +137,7 @@ class GestorPuestosTest {
         PuestoDTO igual = dto();
         igual.setCaracteristicas(new ArrayList<>(List.of(req("C1", 5.0), req("C2", 5.0))));
         igual.setNombre("Solo nombre");
-        assertEquals("Solo nombre", gestor.actualizarPuesto("DEV", igual).getNombre());
+        assertEquals("SOLO NOMBRE", gestor.actualizarPuesto("DEV", igual).getNombre());
     }
 
     @Test
@@ -150,7 +150,7 @@ class GestorPuestosTest {
         assertThrows(RecursoNoEncontradoException.class, () -> gestor.actualizarPuesto("DEV", empresaMala));
         Puesto otro = Fixtures.puestoEvaluable();
         otro.setCodigo("OTRO");
-        when(puestoDAO.buscar("", "Desarrollador", "")).thenReturn(List.of(otro));
+        when(puestoDAO.buscar("", "DESARROLLADOR", "")).thenReturn(List.of(otro));
         assertThrows(ReglaNegocioException.class, () -> gestor.actualizarPuesto("DEV", dto()));
         assertThrows(RecursoNoEncontradoException.class, () -> gestor.actualizarPuesto("NO", dto()));
     }

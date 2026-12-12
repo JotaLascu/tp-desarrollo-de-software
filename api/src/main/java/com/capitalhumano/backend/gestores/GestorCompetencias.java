@@ -3,6 +3,7 @@ package com.capitalhumano.backend.gestores;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,8 +37,8 @@ public class GestorCompetencias {
         if (dto == null) {
             throw new ReglaNegocioException("Debe enviar los datos de la competencia.");
         }
-        String codigo = ValidadorCampos.limpiar(dto.getCodigo());
-        String nombre = ValidadorCampos.limpiar(dto.getNombre());
+        String codigo = mayusculas(ValidadorCampos.limpiar(dto.getCodigo()));
+        String nombre = mayusculas(ValidadorCampos.limpiar(dto.getNombre()));
         String tipo = dto.getTipoCompetencia() == null ? "" : dto.getTipoCompetencia().trim().toUpperCase();
         ValidadorCampos.requerido(errores, codigo, "el código");
         ValidadorCampos.maximo(errores, codigo, 50, "El código");
@@ -47,8 +48,11 @@ public class GestorCompetencias {
         validarTipo(errores, tipo, dto);
         ValidadorCampos.lanzarSiHayErrores(errores);
 
-        if (competenciaDAO.buscarPorCodigo(codigo) != null) {
-            errores.add("Ya existe una competencia con el código " + codigo + ".");
+        Competencia existente = competenciaDAO.buscarPorCodigo(codigo);
+        if (existente != null) {
+            errores.add(Boolean.TRUE.equals(existente.getActivo())
+                    ? "Ya existe una competencia con el código " + codigo + "."
+                    : "El código " + codigo + " pertenece a una competencia dada de baja y no puede reutilizarse.");
         }
         if (existeNombre(nombre, null)) {
             errores.add("Ya existe una competencia con el nombre '" + nombre + "'.");
@@ -76,7 +80,7 @@ public class GestorCompetencias {
     public CompetenciaDTO modificarCompetencia(String codigo, CompetenciaDTO dto) {
         Competencia competencia = obtenerActiva(codigo);
         List<String> errores = new ArrayList<>();
-        String nombre = ValidadorCampos.limpiar(dto.getNombre());
+        String nombre = mayusculas(ValidadorCampos.limpiar(dto.getNombre()));
         ValidadorCampos.requerido(errores, nombre, "el nombre");
         ValidadorCampos.maximo(errores, nombre, 150, "El nombre");
         ValidadorCampos.maximo(errores, dto.getDescripcion(), 500, "La descripción");
@@ -139,8 +143,9 @@ public class GestorCompetencias {
 
     private boolean existeNombre(String nombre, String codigoExcluido) {
         return competenciaDAO.buscar(nombre).stream()
-                .anyMatch(c -> c.getNombre().equalsIgnoreCase(nombre)
-                        && (codigoExcluido == null || !c.getCodigo().equals(codigoExcluido)));
+            .filter(c -> Boolean.TRUE.equals(c.getActivo()))
+            .anyMatch(c -> c.getNombre().equalsIgnoreCase(nombre)
+                    && (codigoExcluido == null || !c.getCodigo().equals(codigoExcluido)));
     }
 
     private Competencia obtenerActiva(String codigo) {
@@ -149,6 +154,10 @@ public class GestorCompetencias {
             throw new RecursoNoEncontradoException("No existe la competencia con código " + codigo + ".");
         }
         return competencia;
+    }
+
+    private String mayusculas(String s) {
+        return s == null ? null : s.toUpperCase(Locale.ROOT);
     }
 
     private CompetenciaDTO aDTO(Competencia c) {
