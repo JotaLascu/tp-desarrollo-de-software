@@ -367,3 +367,28 @@ CREATE TABLE resultado_factor (
 CREATE INDEX idx_res_fact_id_resultado_competencia ON resultado_factor (id_resultado_competencia);
 CREATE INDEX idx_res_fact_codigo_factor ON resultado_factor (codigo_factor);
 COMMENT ON TABLE resultado_factor IS 'Puntaje obtenido por el candidato en cada factor dentro de una competencia.';
+
+-- Unicidad solo entre registros activos (las bajas son lógicas y no deben bloquear datos nuevos)
+ALTER TABLE puesto           DROP CONSTRAINT uq_puesto_nombre;
+ALTER TABLE competencia      DROP CONSTRAINT uq_competencia_nombre;
+ALTER TABLE factor           DROP CONSTRAINT uq_factor_nombre;
+ALTER TABLE factor           DROP CONSTRAINT uq_factor_competencia_orden;
+ALTER TABLE opcion_respuesta DROP CONSTRAINT uq_opcion_respuesta_nombre;
+ALTER TABLE pregunta         DROP CONSTRAINT uq_pregunta_nombre_por_factor;
+ALTER TABLE pregunta         DROP CONSTRAINT uq_pregunta_enunciado_por_factor;
+
+CREATE UNIQUE INDEX uq_puesto_nombre                 ON puesto (nombre) WHERE activo;
+CREATE UNIQUE INDEX uq_competencia_nombre            ON competencia (nombre) WHERE activo;
+CREATE UNIQUE INDEX uq_factor_nombre                 ON factor (nombre) WHERE activo;
+CREATE UNIQUE INDEX uq_factor_competencia_orden      ON factor (codigo_competencia, numero_orden) WHERE activo;
+CREATE UNIQUE INDEX uq_opcion_respuesta_nombre       ON opcion_respuesta (nombre) WHERE activo;
+CREATE UNIQUE INDEX uq_pregunta_nombre_por_factor    ON pregunta (codigo_factor, nombre) WHERE activo;
+CREATE UNIQUE INDEX uq_pregunta_enunciado_por_factor ON pregunta (codigo_factor, enunciado) WHERE activo;
+
+-- Los ítems se reordenan/reemplazan dentro de una misma transacción: la unicidad se verifica al commit
+ALTER TABLE item_opcion DROP CONSTRAINT uq_item_opcion_desc_por_opcion;
+ALTER TABLE item_opcion DROP CONSTRAINT uq_item_opcion_orden_por_opcion;
+ALTER TABLE item_opcion ADD CONSTRAINT uq_item_opcion_desc_por_opcion
+    UNIQUE (id_opcion_respuesta, descripcion) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE item_opcion ADD CONSTRAINT uq_item_opcion_orden_por_opcion
+    UNIQUE (id_opcion_respuesta, orden) DEFERRABLE INITIALLY DEFERRED;
