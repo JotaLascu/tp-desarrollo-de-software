@@ -69,6 +69,7 @@ public class GestorAutenticacion {
     /**
      * @throws AutenticacionException si los datos no corresponden a un cuestionario disponible
      */
+    @Transactional(noRollbackFor = AutenticacionException.class)
     public SesionDTO autenticarCandidato(CredencialesCandidatoDTO credenciales) {
         if (credenciales == null || ValidadorCampos.vacio(credenciales.getTipoDocumento())
                 || ValidadorCampos.vacio(credenciales.getNroDocumento())
@@ -88,6 +89,8 @@ public class GestorAutenticacion {
             throw new AutenticacionException(MSJ_CANDIDATO_INVALIDO);
         }
         if (cuestionario.estaVencido()) {
+            cuestionario.vencer(); // EN_PROCESO -> INCOMPLETO, ACTIVO -> SIN_CONTESTAR
+            cuestionarioDAO.actualizar(cuestionario);
             throw new AutenticacionException(
                     "El cuestionario se encuentra vencido o superó el límite de accesos permitidos.");
         }
