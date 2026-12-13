@@ -33,13 +33,6 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
   const [guardando, setGuardando] = useState(false);
   const [generando, setGenerando] = useState(false);
 
-  const [creada, setCreada] = useState<string | null>(null);
-
-  function limpiar() {
-    setCodComp(""); setCodFactor(""); setIdOpcion(""); setNombre(""); setEnunciado("");
-    setDescripcion(""); setPond({}); setErrores({}); setError(null); setAviso(""); setCreada(null);
-  }
-
   useEffect(() => {
     async function cargar() {
       try {
@@ -75,10 +68,10 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
 
   const factoresDeComp = useMemo(() => factores.filter((f) => f.codigoCompetencia === codComp), [factores, codComp]);
   const opcion = useMemo(() => opciones.find((o) => String(o.idOpcionRespuesta) === idOpcion), [opciones, idOpcion]);
-  const suma = useMemo(
-    () => (opcion?.opciones ?? []).reduce((acc, it) => acc + (Number(pond[it.idOpcion ?? -1]) || 0), 0),
-    [opcion, pond],
-  );
+  const suma = useMemo(() => {
+    const total = (opcion?.opciones ?? []).reduce((acc, it) => acc + (Number(pond[it.idOpcion ?? -1]) || 0), 0);
+    return Math.round(total * 1000) / 1000;
+  }, [opcion, pond]);
   const sumaOk = Math.abs(suma - SUMA_REQUERIDA) < 0.001;
 
   function validar(): boolean {
@@ -118,10 +111,10 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
     try {
       if (editando) {
         await api.put(`/api/preguntas/${idPregunta}`, cuerpo);
-        router.push(`/preguntas?ok=${encodeURIComponent("La operación ha culminado con éxito")}`);
+        router.push(`/preguntas?ok=${encodeURIComponent("Pregunta modificada correctamente.")}`);
       } else {
         await api.post("/api/preguntas", cuerpo);
-        setCreada(cuerpo.nombre.toUpperCase());
+        router.push(`/preguntas?ok=${encodeURIComponent("Pregunta creada correctamente.")}`);
       }
     } catch (e) {
       setError(e);
@@ -161,19 +154,6 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
 
   if (cargando) return <Cargando />;
 
-  if (creada) {
-    return (
-        <div className="card narrow">
-          <h1>Pregunta creada</h1>
-          <p>La pregunta <strong>{creada}</strong> se ha creado correctamente. ¿Desea cargar otra?</p>
-          <div className="row">
-            <button type="button" onClick={limpiar}>Sí</button>
-            <button type="button" className="secundario" onClick={() => router.push(`/preguntas?ok=${encodeURIComponent(`La pregunta ${creada} se ha creado correctamente.`)}`)}>No</button>
-          </div>
-        </div>
-    );
-  }
-
   return (
     <>
       <h1>{editando ? "Modificar pregunta" : "Nueva pregunta"}</h1>
@@ -204,13 +184,13 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
         </div>
 
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input type="text" value={nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setNombre(e.target.value.toUpperCase() )} />
+          <input type="text" value={nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setNombre(e.target.value)} />
         </Campo>
         <Campo etiqueta="Pregunta (enunciado)" error={errores.enunciado}>
-          <textarea value={enunciado} className={errores.enunciado ? "invalido" : ""} onChange={(e) => setEnunciado(e.target.value.toUpperCase() )} />
+          <textarea value={enunciado} className={errores.enunciado ? "invalido" : ""} onChange={(e) => setEnunciado(e.target.value)} />
         </Campo>
         <Campo etiqueta="Descripción" ayuda="opcional" error={errores.descripcion}>
-          <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value.toUpperCase() )} />
+          <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
         </Campo>
 
         {!editando && (
@@ -228,7 +208,7 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
               <div key={it.idOpcion} className="row" style={{ alignItems: "flex-start" }}>
                 <div style={{ flex: 1, paddingTop: ".6rem" }}>{it.orden}. {it.descripcion}</div>
                 <div style={{ width: 130 }}>
-                  <input type="number" min={0} step="0.1" aria-label={`Ponderación de ${it.descripcion}`} value={pond[it.idOpcion ?? -1] ?? ""} className={errores[`pond${it.idOpcion}`] ? "invalido" : ""} onChange={(e) => setPond({ ...pond, [it.idOpcion ?? -1]: e.target.value })} />
+                  <input type="number" min={0} step="0.1" aria-label={`Ponderación de ${it.descripcion}`} value={pond[it.idOpcion ?? -1] ?? ""} className={errores[`pond${it.idOpcion}`] ? "invalido" : ""} onChange={(e) => { setPond({ ...pond, [it.idOpcion ?? -1]: e.target.value }); if (errores.suma || errores[`pond${it.idOpcion}`]) setErrores((prev) => ({ ...prev, suma: "", [`pond${it.idOpcion}`]: "" })); }} />
                   {errores[`pond${it.idOpcion}`] && <div className="error-campo">{errores[`pond${it.idOpcion}`]}</div>}
                 </div>
               </div>
@@ -242,7 +222,7 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
         )}
 
         <div className="row" style={{ marginTop: "1.25rem" }}>
-          <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Aceptar"}</button>
+          <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar pregunta"}</button>
           <button type="button" className="secundario" onClick={() => router.push("/preguntas")}>Cancelar</button>
         </div>
       </form>
