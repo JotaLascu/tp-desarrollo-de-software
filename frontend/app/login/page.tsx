@@ -21,6 +21,16 @@ export default function Login() {
   const [error, setError] = useState<unknown>(null);
   const [enviando, setEnviando] = useState(false);
 
+  function cambiarModo(nuevo: Modo) {
+    setModo(nuevo);
+    setUsuario("");
+    setClave("");
+    setTipoDoc("DNI");
+    setNroDoc("");
+    setErrores({});
+    setError(null);
+  }
+
   function validar(): boolean {
     const e: Record<string, string> = {};
     if (modo === "CONSULTOR") {
@@ -57,6 +67,9 @@ export default function Login() {
       }
     } catch (e) {
       setError(e);
+      setUsuario("");
+      setClave("");
+      setNroDoc("");
     } finally {
       setEnviando(false);
     }
@@ -83,7 +96,7 @@ export default function Login() {
               aria-selected={modo === "CONSULTOR"}
               className={modo === "CONSULTOR" ? "" : "secundario"}
               style={{ justifyContent: "center" }}
-              onClick={() => { setModo("CONSULTOR"); setErrores({}); setError(null); }}
+              onClick={() => cambiarModo("CONSULTOR")}
             >
               Acceso Consultor
             </button>
@@ -93,7 +106,7 @@ export default function Login() {
               aria-selected={modo === "CANDIDATO"}
               className={modo === "CANDIDATO" ? "" : "secundario"}
               style={{ justifyContent: "center" }}
-              onClick={() => { setModo("CANDIDATO"); setErrores({}); setError(null); }}
+              onClick={() => cambiarModo("CANDIDATO")}
             >
               Realizar Cuestionario
             </button>
@@ -147,11 +160,12 @@ export default function Login() {
                 </Campo>
                 <Campo etiqueta="Clave de acceso" ayuda="8 caracteres" error={errores.clave}>
                   <input
-                    type="text"
+                    type="password"
                     value={clave}
                     onChange={(e) => setClave(e.target.value.toUpperCase())}
                     className={errores.clave ? "invalido" : ""}
                     maxLength={8}
+                    autoComplete="off"
                   />
                 </Campo>
               </>
