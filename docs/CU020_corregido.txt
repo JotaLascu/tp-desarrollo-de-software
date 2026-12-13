@@ -1,4 +1,5 @@
 @startuml
+title CU020 - Gestionar Preguntas
 
 skinparam SequenceParticipantBackgroundColor #FFFFFF
 skinparam SequenceParticipantBorderColor #000000
@@ -8,6 +9,7 @@ footbox on
 actor Consultor
 
 participant "UI : PantallaPreguntas" as UI
+participant "PreguntaController" as Ctrl
 participant "GestorPreguntas" as Gestor
 participant "PreguntaDAO" as PregDAO
 
@@ -15,155 +17,178 @@ participant "PreguntaDAO" as PregDAO
 ' INICIO DEL CASO DE USO
 ' ============================================================
 
-Consultor -> UI : Selecciona "Gestionar Preguntas"
+Consultor -> UI : Selecciona "Preguntas" (Gestionar Preguntas)
 activate UI
 
-UI --> Consultor : Muestra pantalla con filtros vacíos
+UI -> Ctrl : GET /api/preguntas (filtros vacíos)
+activate Ctrl
+Ctrl -> Gestor : buscarPreguntas("", "", "")
+activate Gestor
+Gestor -> PregDAO : buscar("", "", "")
+activate PregDAO
+PregDAO --> Gestor : List<Pregunta>
+deactivate PregDAO
+Gestor --> Ctrl : List<PreguntaDTO>
+deactivate Gestor
+Ctrl --> UI : ResponseEntity<List<PreguntaDTO>> (200)
+deactivate Ctrl
 
+note right of UI
+  También carga los desplegables de filtro
+  mediante GET /api/competencias y GET /api/factores.
+end note
+
+UI --> Consultor : Muestra pantalla con filtros vacíos y listado de preguntas
 
 ' ============================================================
 ' LOOP PRINCIPAL
-' El CU continúa hasta que el Consultor presiona "Salir".
-' Acciones iniciales sobre la pantalla: Nuevo, Buscar o Salir.
-' Modificar y Eliminar solo ocurren sobre la grilla de resultados.
+' El CU continúa hasta que el Consultor abandona la pantalla.
 ' ============================================================
 
-loop Mientras el Consultor no presione "Salir"
+loop Mientras el Consultor permanezca en Gestionar Preguntas
 
     ' ========================================================
-    ' PASO 3.A - NUEVO SIN HABER REALIZADO UNA BÚSQUEDA
+    ' ALTA DE NUEVA PREGUNTA (CU021)
     ' ========================================================
 
-    alt Nuevo sin haber buscado
+    alt Presiona "+ Nueva pregunta"
 
-        Consultor -> UI : Presiona "Nuevo"
+        Consultor -> UI : Presiona "+ Nueva pregunta"
 
         ref over UI
             CU021 - Dar de alta Pregunta
         end
 
         note right of UI
-            Al finalizar CU021,
-            continúa con el
-            flujo normal
+            Al finalizar CU021, retorna a /preguntas?ok=...
+            y recarga la grilla de preguntas.
         end note
 
+        UI -> Ctrl : GET /api/preguntas (filtros actuales)
+        activate Ctrl
+        Ctrl -> Gestor : buscarPreguntas(competencia, factor, nombre)
+        activate Gestor
+        Gestor -> PregDAO : buscar(competencia, factor, nombre)
+        activate PregDAO
+        PregDAO --> Gestor : List<Pregunta>
+        deactivate PregDAO
+        Gestor --> Ctrl : List<PreguntaDTO>
+        deactivate Gestor
+        Ctrl --> UI : ResponseEntity<List<PreguntaDTO>> (200)
+        deactivate Ctrl
+
+        UI --> Consultor : Actualiza grilla de preguntas
 
     ' ========================================================
-    ' PASO 3 - BÚSQUEDA
+    ' BÚSQUEDA POR FILTROS
     ' ========================================================
 
     else Realiza búsqueda
 
-        Consultor -> UI : Ingresa filtros y presiona "Buscar"
+        Consultor -> UI : Selecciona filtros (competencia, factor, nombre) y presiona "Buscar"
 
-        UI -> UI : validarCriteriosBusqueda(competencia, factor, nombre)
+        UI -> Ctrl : GET /api/preguntas?competencia=...&factor=...&nombre=...
+        activate Ctrl
+        Ctrl -> Gestor : buscarPreguntas(competencia, factor, nombre)
+        activate Gestor
+        Gestor -> PregDAO : buscar(competencia, factor, nombre)
+        activate PregDAO
+        PregDAO --> Gestor : List<Pregunta>
+        deactivate PregDAO
+        Gestor --> Ctrl : List<PreguntaDTO>
+        deactivate Gestor
+        Ctrl --> UI : ResponseEntity<List<PreguntaDTO>> (200)
+        deactivate Ctrl
 
-        alt No ingresó ningún criterio de búsqueda
-
-            UI --> Consultor : Muestra mensaje: debe ingresar al menos un criterio de búsqueda.\nPermanece en la pantalla de búsqueda esperando filtros
-
-        else Ingresó al menos un criterio de búsqueda
-
-            UI -> Gestor : buscarPreguntas(competencia, factor, nombre)
-            activate Gestor
-
-            Gestor -> PregDAO : buscar(competencia, factor, nombre)
-            activate PregDAO
-
-            PregDAO --> Gestor : List<Pregunta>
-
-            deactivate PregDAO
-
-            Gestor --> UI : List<PreguntaDTO>
-
-            deactivate Gestor
-
-            UI --> Consultor : Muestra grilla de preguntas
-
+        alt No se encontraron preguntas
+            UI --> Consultor : Muestra mensaje: "No se encontraron preguntas con los filtros indicados."
+        else Existen preguntas coincidentes
+            UI --> Consultor : Muestra grilla de preguntas (Nombre, Pregunta, Factor)
 
             ' ================================================
-            ' PASO 5 - MODIFICAR / ELIMINAR (sobre la grilla)
+            ' MODIFICAR / ELIMINAR (sobre la grilla)
             ' ================================================
 
-            opt Selecciona una pregunta de la grilla
+            opt Selecciona una acción sobre una pregunta de la grilla
 
-                alt Modificar
+                alt Modificar (CU022)
 
-                    Consultor -> UI : Selecciona pregunta y presiona "Modificar"
+                    Consultor -> UI : Presiona "Modificar" sobre una pregunta
 
                     ref over UI
                         CU022 - Modificar Pregunta
                     end
 
                     note right of UI
-                        Al finalizar CU022,
-                        continúa con el
-                        flujo normal
+                        Al finalizar CU022, retorna a /preguntas?ok=...
+                        y recarga la grilla de preguntas.
                     end note
 
-                    UI -> Gestor : buscarPreguntas(competencia, factor, nombre)
+                    UI -> Ctrl : GET /api/preguntas (filtros actuales)
+                    activate Ctrl
+                    Ctrl -> Gestor : buscarPreguntas(competencia, factor, nombre)
                     activate Gestor
-
                     Gestor -> PregDAO : buscar(competencia, factor, nombre)
                     activate PregDAO
-
                     PregDAO --> Gestor : List<Pregunta>
-
                     deactivate PregDAO
-
-                    Gestor --> UI : List<PreguntaDTO>
-
+                    Gestor --> Ctrl : List<PreguntaDTO>
                     deactivate Gestor
+                    Ctrl --> UI : ResponseEntity<List<PreguntaDTO>> (200)
+                    deactivate Ctrl
 
                     UI --> Consultor : Actualiza grilla de preguntas
 
-                else Eliminar
+                else Eliminar (CU023)
 
-                    Consultor -> UI : Selecciona pregunta y presiona "Eliminar"
+                    Consultor -> UI : Presiona "Eliminar" sobre una pregunta
+                    UI --> Consultor : Muestra diálogo de confirmación ("Eliminar pregunta")
 
-                    ref over UI
-                        CU023 - Dar de baja Pregunta
+                    alt Confirma eliminación
+                        Consultor -> UI : Presiona "Eliminar" en el diálogo
+
+                        ref over UI
+                            CU023 - Dar de baja Pregunta
+                        end
+
+                        note right of UI
+                            Invoca DELETE /api/preguntas/{idPregunta}?idUsuario=...
+                            (baja lógica + registro en Auditoria).
+                        end note
+
+                        UI -> Ctrl : GET /api/preguntas (filtros actuales)
+                        activate Ctrl
+                        Ctrl -> Gestor : buscarPreguntas(competencia, factor, nombre)
+                        activate Gestor
+                        Gestor -> PregDAO : buscar(competencia, factor, nombre)
+                        activate PregDAO
+                        PregDAO --> Gestor : List<Pregunta>
+                        deactivate PregDAO
+                        Gestor --> Ctrl : List<PreguntaDTO>
+                        deactivate Gestor
+                        Ctrl --> UI : ResponseEntity<List<PreguntaDTO>> (200)
+                        deactivate Ctrl
+
+                        UI --> Consultor : Muestra confirmación y actualiza grilla de preguntas
+                    else Cancela diálogo
+                        Consultor -> UI : Presiona "Cancelar"
+                        UI --> Consultor : Cierra diálogo sin modificar
                     end
-
-                    note right of UI
-                        Al finalizar CU023,
-                        continúa con el
-                        flujo normal
-                    end note
-
-                    UI -> Gestor : buscarPreguntas(competencia, factor, nombre)
-                    activate Gestor
-
-                    Gestor -> PregDAO : buscar(competencia, factor, nombre)
-                    activate PregDAO
-
-                    PregDAO --> Gestor : List<Pregunta>
-
-                    deactivate PregDAO
-
-                    Gestor --> UI : List<PreguntaDTO>
-
-                    deactivate Gestor
-
-                    UI --> Consultor : Actualiza grilla de preguntas
 
                 end
 
             end
-
         end
 
-
     ' ========================================================
-    ' SALIR (observación del CU: sin guardar cambios)
+    ' SALIR
     ' ========================================================
 
     else Salir
 
-        Consultor -> UI : Presiona "Salir"
+        Consultor -> UI : Navega fuera de la pantalla
 
-        UI --> Consultor : Cierra la pantalla. Fin del CU.
+        UI --> Consultor : Fin del CU.
 
     end
 

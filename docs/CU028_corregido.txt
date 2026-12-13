@@ -7,148 +7,130 @@ skinparam SequenceParticipantBorderColor #000000
 footbox on
 
 actor Consultor
-participant "UI : PantallaReportes" as UI
-participant "GestorCandidatos" as Gestor
-participant "ReporteOrdenMerito" as Reporte
+participant "UI : PantallaOrdenMerito" as UI
+participant "PuestoController" as PuestoCtrl
+participant "ReporteController" as RepCtrl
+participant "GestorReportes" as Gestor
+participant "ExportadorOrdenMerito" as Exportador
 participant "PuestoDAO" as PuestoDAO
-participant "EvaluacionDAO" as EvalDAO
-participant "CuestionarioDAO" as CuestDAO
 participant "ResultadoDAO" as ResDAO
-participant "CandidatoDAO" as CandDAO
+participant "resultado : Resultado" as Res
 
-' --- INICIO ---
-Consultor -> UI : Selecciona "Orden de Méritos"
+' --- INICIO Y CARGA DE PUESTOS ---
+Consultor -> UI : Selecciona "Orden de mérito"
 activate UI
-UI --> Consultor : Muestra pantalla con filtros vacíos (Código, Nombre del Puesto, Empresa)\ny botones "Buscar" y "Cancelar"
 
-alt Presiona "Cancelar" (2.A)
-    Consultor -> UI : Presiona "Cancelar"
-    UI -> UI : cancelar()
-    UI --> Consultor : Fin del CU.
+UI -> PuestoCtrl : GET /api/puestos
+activate PuestoCtrl
+note right of PuestoCtrl
+  Delega en GestorPuestos.buscarPuestos(filtro)
+  -> PuestoDAO.buscar("", "", "")
+end note
+PuestoCtrl --> UI : ResponseEntity<List<PuestoDTO>> (200)
+deactivate PuestoCtrl
 
-else Realiza búsqueda
+UI --> Consultor : Muestra desplegable de puestos y botón "Emitir orden de mérito"
 
-    ' ========================================================
-    ' BÚSQUEDA DEL PUESTO (pasos 3 y 4)
-    ' ========================================================
-    loop Mientras no ingrese al menos un criterio de búsqueda (vuelve al paso 3)
+' ============================================================
+' SELECCIÓN DE PUESTO Y CÁLCULO DEL RANKING
+' ============================================================
+loop Mientras no seleccione un puesto válido
 
-        Consultor -> UI : Ingresa al menos un criterio y presiona "Buscar"
-        UI -> UI : validarCriteriosBusqueda(codigo, nombre, empresa)
+    Consultor -> UI : Selecciona un Puesto y presiona "Emitir orden de mérito"
 
-        alt No ingresó ningún criterio de búsqueda
-            UI --> Consultor : Muestra mensaje: debe ingresar al menos un criterio de búsqueda.\nPermanece en la pantalla de búsqueda esperando filtros
+    alt No seleccionó ningún puesto
+        UI --> Consultor : Muestra error de campo ("Seleccioná un puesto.")
 
-        else Ingresó al menos un criterio de búsqueda
-            UI -> Gestor : buscarPuestos(filtroPuestoDTO)
-            activate Gestor
-            Gestor -> PuestoDAO : buscar(codigo, nombre, empresa)
-            activate PuestoDAO
-            PuestoDAO --> Gestor : List<Puesto>
-            deactivate PuestoDAO
+    else Puesto seleccionado
+        UI -> RepCtrl : GET /api/reportes/orden-merito?codigoPuesto={codigo}
+        activate RepCtrl
 
-            loop Por cada puesto encontrado
-                Gestor -> EvalDAO : buscarPorPuesto(codigoPuesto)
-                activate EvalDAO
-                EvalDAO --> Gestor : List<Evaluacion>
-                deactivate EvalDAO
-            end
-            note right of Gestor
-                Completa por cada puesto la cantidad de candidatos
-                y de evaluaciones completas (columnas de la grilla)
-            end note
-
-            Gestor --> UI : List<PuestoDTO>
-            deactivate Gestor
-            UI --> Consultor : Muestra grilla de puestos\n(Código, Nombre, Empresa, Candidatos, Evaluaciones Completas)
-        end
-
-    end
-
-    ' ========================================================
-    ' SELECCIÓN DEL PUESTO Y DE LAS EVALUACIONES (pasos 5 y 6)
-    ' ========================================================
-    loop Mientras el puesto seleccionado no posea evaluaciones (6.A vuelve al paso 4)
-
-        Consultor -> UI : Selecciona un puesto y presiona "Emitir el orden de mérito"
-
-        UI -> Gestor : buscarEvaluacionesPorPuesto(codigoPuesto)
+        RepCtrl -> Gestor : obtenerOrdenMerito(params)
         activate Gestor
-        Gestor -> EvalDAO : buscarPorPuesto(codigoPuesto)
-        activate EvalDAO
-        EvalDAO --> Gestor : List<Evaluacion>
-        deactivate EvalDAO
-        Gestor --> UI : List<EvaluacionDTO>
-        deactivate Gestor
 
-        alt El puesto no posee evaluaciones (6.A)
-            UI --> Consultor : Muestra mensaje indicando que el puesto no posee evaluaciones
-            UI --> Consultor : Vuelve a mostrar la grilla de puestos (paso 4)
+        Gestor -> Exportador : calcularOrdenMerito(params)
+        activate Exportador
 
-        else El puesto posee evaluaciones
-            UI --> Consultor : Solicita seleccionar evaluación/es u opción "TODAS"
-            Consultor -> UI : Selecciona evaluación/es o "TODAS"
-            note right of UI : Si eligió "TODAS", se envían los ids\nde todas las evaluaciones listadas
+        Exportador -> PuestoDAO : buscarPorCodigo(codigoPuesto)
+        activate PuestoDAO
+        PuestoDAO --> Exportador : Puesto
+        deactivate PuestoDAO
 
-            ' ================================================
-            ' EMISIÓN DEL ORDEN DE MÉRITO (paso 7)
-            ' ================================================
-            UI -> Reporte : generarDocumento(codigoPuesto, idsEvaluaciones)
-            activate Reporte
+        alt Puesto inexistente (404)
+            Exportador --> Gestor : lanza RecursoNoEncontradoException
+            deactivate Exportador
+            Gestor --> RepCtrl : lanza RecursoNoEncontradoException
+            deactivate Gestor
+            RepCtrl --> UI : ResponseEntity<ResultadoValidacionDTO> (404)
+            deactivate RepCtrl
+            UI --> Consultor : Muestra ErrorAlert
 
-            Reporte -> PuestoDAO : buscarPorCodigo(codigoPuesto)
-            activate PuestoDAO
-            PuestoDAO --> Reporte : Puesto
-            deactivate PuestoDAO
+        else Puesto encontrado
+            Exportador -> ResDAO : listarPorPuesto(codigoPuesto)
+            activate ResDAO
+            ResDAO --> Exportador : List<Resultado>
+            deactivate ResDAO
 
-            Reporte -> CuestDAO : buscarPorEvaluaciones(idsEvaluaciones)
-            activate CuestDAO
-            CuestDAO --> Reporte : List<Cuestionario>
-            deactivate CuestDAO
-            note right of Reporte
-                Incluye los cuestionarios de todos los estados,
-                para poder mostrar a todos los candidatos
-                de las evaluaciones seleccionadas
+            note right of Exportador
+              Filtra por idsEvaluaciones (si se informaron)
+              y ordena por puntajeTotal DESC y apellido ASC.
             end note
 
-            loop Por cada cuestionario
-                Reporte -> CandDAO : buscarPorNro(nroCandidato)
-                activate CandDAO
-                CandDAO --> Reporte : Candidato
-                deactivate CandDAO
-
-                opt El cuestionario está COMPLETO
-                    Reporte -> ResDAO : buscarPorCuestionario(idCuestionario)
-                    activate ResDAO
-                    ResDAO --> Reporte : Resultado
-                    deactivate ResDAO
-                    Reporte -> "resultado : Resultado" : evaluarAprobacion(puesto)
-                    "resultado : Resultado" --> Reporte : Boolean
-                end
+            loop Por cada Resultado
+                Exportador -> Res : evaluarAprobacion(puesto)
+                activate Res
+                note right of Res
+                  Verifica que cada competencia requerida alcance
+                  su puntajeMinimo en el puesto.
+                end note
+                Res --> Exportador : Boolean (aprobado)
+                deactivate Res
             end
-            note right of Reporte
-                Orden de mérito: cuestionarios COMPLETOS que alcanzaron los
-                mínimos de cada competencia, ordenados por puntaje obtenido.
-                El resto (incluidos los que no alcanzaron los mínimos)
-                se agrupa por estado del cuestionario.
-            end note
 
-            Reporte --> UI : DocumentoDTO
-            deactivate Reporte
-
-            UI -> UI : mostrarVistaPrevia(documentoDTO)
-            UI --> Consultor : Muestra el listado de candidatos evaluados\n(Tipo y Nro de documento, Apellido, Nombre, Puntaje Obtenido, Datos Adicionales)
-
-            ' ================================================
-            ' IMPRESIÓN (pasos 8 a 10)
-            ' ================================================
-            Consultor -> UI : Selecciona "Imprimir"
-            UI -> UI : imprimir(documentoDTO)
-            UI --> Consultor : Envía el listado a la impresora. Fin del CU.
+            Exportador --> Gestor : OrdenMeritoDTO
+            deactivate Exportador
+            Gestor --> RepCtrl : OrdenMeritoDTO
+            deactivate Gestor
+            RepCtrl --> UI : ResponseEntity<OrdenMeritoDTO> (200)
+            deactivate RepCtrl
         end
-
     end
 
+end
+
+alt No hay candidatos con cuestionario completo para el puesto
+    UI --> Consultor : Muestra mensaje: "Todavía no hay candidatos con el cuestionario completo para este puesto."
+else Existen candidatos evaluados
+    UI --> Consultor : Muestra ranking (Posición, Candidato, Documento, Puntaje, Resultado y Detalle por competencia)
+
+    ' ============================================================
+    ' EXPORTACIÓN / IMPRESIÓN OPCIONAL
+    ' ============================================================
+    opt Presiona "Descargar CSV" o "Descargar HTML"
+        Consultor -> UI : Presiona "Descargar CSV" o "Descargar HTML"
+
+        UI -> RepCtrl : POST /api/reportes/orden-merito (ParametrosReporteDTO)
+        activate RepCtrl
+        RepCtrl -> Gestor : generarDocumento(TipoReporte.ORDEN_MERITO, params)
+        activate Gestor
+        Gestor -> Exportador : exportar(params)
+        activate Exportador
+        Exportador -> Exportador : calcularOrdenMerito(params)
+        Exportador --> Gestor : DocumentoDTO (CSV o HTML)
+        deactivate Exportador
+        Gestor --> RepCtrl : DocumentoDTO
+        deactivate Gestor
+        RepCtrl --> UI : ResponseEntity<DocumentoDTO> (200)
+        deactivate RepCtrl
+
+        UI -> UI : descargarDocumento(doc)
+        UI --> Consultor : Descarga el archivo orden_merito_{codigo}.{csv|html}
+    end
+
+    opt Presiona "Imprimir"
+        Consultor -> UI : Presiona "Imprimir"
+        UI --> Consultor : Ejecuta window.print()
+    end
 end
 
 deactivate UI

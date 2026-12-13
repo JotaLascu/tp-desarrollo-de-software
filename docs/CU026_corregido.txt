@@ -8,184 +8,238 @@ footbox on
 
 actor Candidato
 participant "UI : PantallaCuestionario" as UI
+participant "CuestionarioController" as Ctrl
 participant "GestorCuestionario" as Gestor
 participant "CuestionarioDAO" as CuestDAO
-participant "PuestoDAO" as PuestoDAO
-participant "PreguntaDAO" as PregDAO
+participant "cuestionario : Cuestionario" as Cuest
+participant "estadoState : EstadoCuestionarioState" as State
 participant "ResultadoDAO" as ResDAO
 
-' --- INGRESO Y VERIFICACIÓN DEL ESTADO DEL CUESTIONARIO ---
-Candidato -> UI : Ingresa al cuestionario asignado (ya autenticado)
+' --- PANTALLA DE INSTRUCCIONES (etapa = "inicio") ---
+Candidato -> UI : Ingresa a /cuestionario (autenticado vía CU01)
 activate UI
+UI --> Candidato : Muestra pantalla de bienvenida e instrucciones ("Comenzar cuestionario" / "Salir")
 
-UI -> Gestor : iniciarCuestionario(claveAcceso)
-activate Gestor
-Gestor -> CuestDAO : buscarPorClave(claveAcceso)
-activate CuestDAO
-CuestDAO --> Gestor : Cuestionario
-deactivate CuestDAO
+alt Presiona "Salir"
+    Candidato -> UI : Presiona "Salir"
+    UI --> Candidato : Cierra sesión y redirige a /login. Fin del CU.
 
-Gestor -> "cuestionario : Cuestionario" : estaVencido()
-"cuestionario : Cuestionario" --> Gestor : Boolean
+else Presiona "Comenzar cuestionario"
+    Candidato -> UI : Presiona "Comenzar cuestionario"
 
-alt Tiempo máximo superado o cantidad máxima de accesos excedida (1.A / 1.B)
-    Gestor -> Gestor : procesarVencimientos()
-    note right
-        ACTIVO -> SIN_CONTESTAR
-        EN_PROCESO -> INCOMPLETO
-        Actualiza fecha y hora del estado
-    end note
-    Gestor -> CuestDAO : actualizar(cuestionario)
+    UI -> Ctrl : POST /api/cuestionarios/iniciar (ClaveAccesoDTO)
+    activate Ctrl
+    Ctrl -> Gestor : iniciarCuestionario(claveAcceso)
+    activate Gestor
+
+    Gestor -> CuestDAO : buscarPorClave(claveAcceso)
     activate CuestDAO
-    CuestDAO --> Gestor : void
+    CuestDAO --> Gestor : Cuestionario
     deactivate CuestDAO
-    Gestor --> UI : null (cuestionario no disponible)
-    deactivate Gestor
-    UI --> Candidato : Avisa la situación. Fin del CU.
 
-else Cuestionario EN_PROCESO, ya había ingresado (1.C)
-    Gestor -> CuestDAO : actualizar(cuestionario)
-    activate CuestDAO
-    CuestDAO --> Gestor : void
-    deactivate CuestDAO
-    Gestor --> UI : CandidatoCuestionarioDTO + List<PreguntaDTO> del primer bloque sin responder
-    deactivate Gestor
-    UI --> Candidato : Presenta el bloque pendiente
-    note right of UI
-        Continúa en el paso 5 del flujo
-        principal (ver "Responder bloques")
-    end note
+    alt Cuestionario ya COMPLETO, INCOMPLETO o SIN_CONTESTAR
+        Gestor --> Ctrl : lanza ReglaNegocioException (400)
+        deactivate Gestor
+        Ctrl --> UI : ResponseEntity<ResultadoValidacionDTO> (400)
+        deactivate Ctrl
+        UI --> Candidato : Muestra ErrorAlert. Fin del CU.
 
-else Cuestionario ACTIVO (primer ingreso)
-    Gestor --> UI : CandidatoCuestionarioDTO
-    deactivate Gestor
-    UI --> Candidato : Presenta "Cuestionario - Instrucciones" con botones "Aceptar" y "Cancelar"
-
-    alt Presiona "Cancelar" (2.A)
-        Candidato -> UI : Presiona "Cancelar"
-        UI --> Candidato : Fin del CU.
-
-    else Presiona "Aceptar"
-        Candidato -> UI : Lee las instrucciones y presiona "Aceptar"
-
-        ' --- ARMADO DEL CUESTIONARIO ---
-        UI -> Gestor : armarCuestionario(idCuestionario)
-        activate Gestor
-        Gestor -> PuestoDAO : buscarPorCodigo(codigoPuesto)
-        activate PuestoDAO
-        PuestoDAO --> Gestor : Puesto
-        deactivate PuestoDAO
-
-        loop Por cada competencia del puesto y por cada uno de sus factores
-            Gestor -> PregDAO : buscarPorFactor(codigoFactor)
-            activate PregDAO
-            PregDAO --> Gestor : List<Pregunta>
-            deactivate PregDAO
-            note right
-                Solo factores con al menos 2 preguntas.
-                Se eligen 2 al azar por factor.
-            end note
-        end
-
-        Gestor -> Gestor : armarBloques(preguntasElegidas)
-        note right
-            Mezcla aleatoria y agrupa en bloques
-            según el parámetro de preguntas por paso
+    else Cuestionario vencido por tiempo (estaVencidoPorTiempo() == true)
+        Gestor -> Cuest : estaVencidoPorTiempo()
+        Cuest --> Gestor : true
+        Gestor -> Cuest : vencer()
+        activate Cuest
+        Cuest -> State : vencer(this)
+        activate State
+        note right of State
+          ACTIVO -> SIN_CONTESTAR
+          EN_PROCESO -> INCOMPLETO
         end note
+        State --> Cuest : void
+        deactivate State
+        deactivate Cuest
         Gestor -> CuestDAO : actualizar(cuestionario)
-        note right
-            Guarda preguntas y bloques, registra
-            fecha/hora de inicio y estado EN_PROCESO
-        end note
         activate CuestDAO
         CuestDAO --> Gestor : void
         deactivate CuestDAO
-        Gestor --> UI : List<PreguntaDTO> del primer bloque
+        Gestor --> Ctrl : lanza ReglaNegocioException (400)
         deactivate Gestor
-        UI --> Candidato : Presenta el primer bloque del wizard
+        Ctrl --> UI : ResponseEntity<ResultadoValidacionDTO> (400)
+        deactivate Ctrl
+        UI --> Candidato : Muestra ErrorAlert (cuestionario vencido). Fin del CU.
 
-        ' --- RESPONDER BLOQUES ---
-        loop Responder bloques (pasos 5 a 8)
-            Candidato -> UI : Contesta las preguntas del bloque y presiona "Siguiente" (o "Finalizar")
-            UI -> UI : tomarRespuesta() por cada pregunta
+    else Superó el límite de 3 accesos (superoLimiteAccesos() == true)
+        Gestor -> Cuest : superoLimiteAccesos()
+        Cuest --> Gestor : true
+        Gestor --> Ctrl : lanza ReglaNegocioException (400)
+        deactivate Gestor
+        Ctrl --> UI : ResponseEntity<ResultadoValidacionDTO> (400)
+        deactivate Ctrl
+        UI --> Candidato : Muestra ErrorAlert (límite de accesos superado). Fin del CU.
 
-            UI -> Gestor : validarBloqueCompleto(respuestasDTO)
-            activate Gestor
-            Gestor --> UI : Boolean (isCompleto)
-            deactivate Gestor
+    else Cuestionario disponible (ACTIVO o EN_PROCESO)
+        Gestor -> Cuest : incrementar cantidadAccesos y actualizar ultimoIngreso
 
-            alt No respondió todas las preguntas del bloque (6.A)
-                UI --> Candidato : Muestra error de preguntas sin responder.\nMantiene las respuestas dadas y vuelve al paso 5.
-            else Respondió todas las preguntas
-                loop Por cada respuesta del bloque
-                    UI -> Gestor : guardarRespuesta(respuestaDTO)
+        opt Primer ingreso (estado == ACTIVO -> puedeIniciar() == true)
+            Gestor -> Cuest : iniciar()
+            activate Cuest
+            Cuest -> State : iniciar(this)
+            activate State
+            note right of State
+              Registra fechaInicio y transiciona
+              ACTIVO -> EN_PROCESO
+            end note
+            State --> Cuest : void
+            deactivate State
+            deactivate Cuest
+        end
+
+        Gestor -> CuestDAO : actualizar(cuestionario)
+        activate CuestDAO
+        CuestDAO --> Gestor : void
+        deactivate CuestDAO
+
+        Gestor --> Ctrl : CandidatoCuestionarioDTO
+        deactivate Gestor
+        Ctrl --> UI : ResponseEntity<CandidatoCuestionarioDTO> (200)
+        deactivate Ctrl
+
+        ' --- OBTENER PRIMER BLOQUE PENDIENTE ---
+        UI -> Ctrl : GET /api/cuestionarios/{idCuestionario}/bloque-actual
+        activate Ctrl
+        Ctrl -> Gestor : obtenerBloqueActual(idCuestionario)
+        activate Gestor
+        Gestor -> CuestDAO : buscarPorId(idCuestionario)
+        activate CuestDAO
+        CuestDAO --> Gestor : Cuestionario
+        deactivate CuestDAO
+        Gestor --> Ctrl : List<PreguntaBloqueDTO>
+        deactivate Gestor
+        Ctrl --> UI : ResponseEntity<List<PreguntaBloqueDTO>> (200)
+        deactivate Ctrl
+
+        ' ========================================================
+        ' LOOP DE RESOLUCIÓN POR BLOQUES (etapa = "bloque")
+        ' ========================================================
+        loop Mientras queden bloques pendientes por responder
+
+            UI --> Candidato : Muestra preguntas del bloque actual con sus opciones de respuesta
+
+            Candidato -> UI : Selecciona opciones y presiona "Guardar y continuar" (o "Finalizar cuestionario")
+
+            alt Faltan preguntas sin responder en el bloque
+                UI --> Candidato : Muestra alerta "Respondé todas las preguntas del bloque para continuar."
+
+            else Todas las preguntas del bloque respondidas
+                loop Por cada pregunta del bloque
+                    UI -> Ctrl : POST /api/cuestionarios/respuestas (RespuestaDTO)
+                    activate Ctrl
+                    Ctrl -> Gestor : guardarRespuesta(dto)
                     activate Gestor
-                    Gestor -> PregDAO : buscarPorId(idPregunta)
-                    activate PregDAO
-                    PregDAO --> Gestor : Pregunta
-                    deactivate PregDAO
-                    Gestor -> "respuesta : RespuestaCandidato" ** : <<create>>
-                    Gestor --> UI : void
+                    Gestor -> CuestDAO : buscarPorPreguntaSeleccionada(idPreguntaSeleccionada)
+                    activate CuestDAO
+                    CuestDAO --> Gestor : Cuestionario
+                    deactivate CuestDAO
+                    Gestor -> "respuesta : RespuestaCandidato" ** : <<create / update>>
+                    Gestor -> Cuest : registrarRespuesta()
+                    activate Cuest
+                    Cuest -> State : registrarRespuesta(this)
+                    activate State
+                    State --> Cuest : void
+                    deactivate State
+                    deactivate Cuest
+                    Gestor -> CuestDAO : actualizar(cuestionario)
+                    activate CuestDAO
+                    CuestDAO --> Gestor : void
+                    deactivate CuestDAO
+                    Gestor --> Ctrl : void
                     deactivate Gestor
+                    Ctrl --> UI : ResponseEntity<Void> (204)
+                    deactivate Ctrl
                 end
 
-                UI -> Gestor : avanzarBloque(idCuestionario)
+                UI -> Ctrl : POST /api/cuestionarios/{idCuestionario}/avanzar
+                activate Ctrl
+                Ctrl -> Gestor : avanzarBloque(idCuestionario)
                 activate Gestor
-                Gestor -> "cuestionario : Cuestionario" : avanzarSiguienteBloque()
+                Gestor -> Cuest : avanzarSiguienteBloque()
                 Gestor -> CuestDAO : actualizar(cuestionario)
-                note right
-                    Guarda el bloque contestado
-                    y el avance de bloque (paso 7)
-                end note
                 activate CuestDAO
                 CuestDAO --> Gestor : void
                 deactivate CuestDAO
+                Gestor --> Ctrl : Boolean (quedanBloques)
+                deactivate Gestor
+                Ctrl --> UI : ResponseEntity<Boolean> (200)
+                deactivate Ctrl
 
-                alt Existen más bloques de preguntas (8.A)
-                    Gestor --> UI : Boolean(true) + List<PreguntaDTO> del siguiente bloque
-                    deactivate Gestor
-                    UI --> Candidato : Presenta el siguiente bloque. Continúa en el paso 5.
-
-                else Era el último bloque (paso 8)
-                    Gestor --> UI : Boolean(false)
-                    deactivate Gestor
-
-                    ' --- CÁLCULO DEL RESULTADO Y CIERRE ---
-                    UI -> Gestor : finalizarCuestionario(idCuestionario)
+                alt quedanBloques == true
+                    UI -> Ctrl : GET /api/cuestionarios/{idCuestionario}/bloque-actual
+                    activate Ctrl
+                    Ctrl -> Gestor : obtenerBloqueActual(idCuestionario)
                     activate Gestor
+                    Gestor -> CuestDAO : buscarPorId(idCuestionario)
+                    activate CuestDAO
+                    CuestDAO --> Gestor : Cuestionario
+                    deactivate CuestDAO
+                    Gestor --> Ctrl : List<PreguntaBloqueDTO>
+                    deactivate Gestor
+                    Ctrl --> UI : ResponseEntity<List<PreguntaBloqueDTO>> (200)
+                    deactivate Ctrl
+
+                else quedanBloques == false (último bloque completado)
+                    UI -> Ctrl : POST /api/cuestionarios/{idCuestionario}/finalizar
+                    activate Ctrl
+                    Ctrl -> Gestor : finalizarCuestionario(idCuestionario)
+                    activate Gestor
+
+                    Gestor -> CuestDAO : buscarPorId(idCuestionario)
+                    activate CuestDAO
+                    CuestDAO --> Gestor : Cuestionario
+                    deactivate CuestDAO
+
                     Gestor -> "resultado : Resultado" ** : <<create>>(cuestionario)
 
-                    loop Por cada competencia evaluada
-                        loop Por cada factor de la competencia
-                            Gestor -> "resultadoFactor : ResultadoFactor" : calcularPuntaje(respuestas)
+                    loop Por cada CompetenciaRequerida del Puesto
+                        loop Por cada Factor de la Competencia
+                            Gestor -> "rf : ResultadoFactor" : calcularPuntaje(respuestas)
                         end
-                        Gestor -> "resultadoCompetencia : ResultadoCompetencia" : calcularPuntaje(resultadosFactor)
+                        Gestor -> "rc : ResultadoCompetencia" : calcularPuntaje(resultadosFactor)
                     end
 
-                    Gestor -> "cuestionario : Cuestionario" : calcularPuntajeTotal()
-                    "cuestionario : Cuestionario" --> Gestor : Double
-                    Gestor -> "resultado : Resultado" : evaluarAprobacion(puesto)
-                    note right
-                        El puesto se obtiene de la Evaluación del cuestionario.
-                        Compara el puntaje de cada competencia con el
-                        puntaje mínimo requerido en el puesto.
+                    Gestor -> Cuest : calcularPuntajeTotal()
+                    Cuest --> Gestor : Double
+
+                    Gestor -> Cuest : finalizar()
+                    activate Cuest
+                    Cuest -> State : finalizar(this)
+                    activate State
+                    note right of State
+                      Registra fechaFin y transiciona
+                      EN_PROCESO -> COMPLETO
                     end note
-                    "resultado : Resultado" --> Gestor : Boolean
-                    Gestor -> "cuestionario : Cuestionario" : finalizar()
-                    note right: Estado COMPLETO
+                    State --> Cuest : void
+                    deactivate State
+                    deactivate Cuest
 
                     Gestor -> ResDAO : guardar(resultado)
                     activate ResDAO
                     ResDAO --> Gestor : void
                     deactivate ResDAO
+
                     Gestor -> CuestDAO : actualizar(cuestionario)
                     activate CuestDAO
                     CuestDAO --> Gestor : void
                     deactivate CuestDAO
 
-                    Gestor --> UI : void
+                    Gestor -> "resultado : Resultado" : evaluarAprobacion(puesto)
+                    "resultado : Resultado" --> Gestor : Boolean
+
+                    Gestor --> Ctrl : ResultadoDTO
                     deactivate Gestor
-                    UI --> Candidato : Mensaje: el cuestionario fue completado con éxito. Fin del CU.
+                    Ctrl --> UI : ResponseEntity<ResultadoDTO> (200)
+                    deactivate Ctrl
+
+                    UI --> Candidato : Muestra pantalla de finalización ("¡Cuestionario completado!"). Fin del CU.
                 end
             end
         end
