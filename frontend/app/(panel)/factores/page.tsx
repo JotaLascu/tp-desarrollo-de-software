@@ -31,6 +31,8 @@ export default function Factores() {
   const [guardando, setGuardando] = useState(false);
   const [aBorrar, setABorrar] = useState<Factor | null>(null);
   const [borrando, setBorrando] = useState(false);
+  const [creado, setCreado] = useState<string | null>(null);
+  const [ocupados, setOcupados] = useState<number[]>([]);
 
   const cargar = useCallback(async (competencia: string) => {
     try {
@@ -78,7 +80,10 @@ export default function Factores() {
         setExito(`Factor ${form.codigo} actualizado correctamente.`);
       } else {
         await api.post("/api/factores", cuerpo);
-        setExito(`Factor ${cuerpo.codigo} creado correctamente.`);
+        setCreado(cuerpo.nombre.trim().toUpperCase());
+        setForm(null);
+        await cargar(filtroComp);
+        return;
       }
       setForm(null);
       await cargar(filtroComp);
@@ -106,6 +111,19 @@ export default function Factores() {
     }
   }
 
+  async function elegirCompetencia(cod: string) {
+    setForm((f) => (f ? { ...f, codigoCompetencia: cod } : f));
+    if (!cod) { setOcupados([]); return; }
+    try {
+      const fs = await api.get<Factor[]>(`/api/factores${qs({ competencia: cod })}`);
+      const usados = fs.filter((x) => x.codigoCompetencia === cod).map((x) => x.numeroOrden ?? 0).sort((a, b) => a - b);
+      setOcupados(usados);
+      setForm((f) => (f ? { ...f, numeroOrden: String(Math.max(0, ...usados) + 1) } : f));
+    } catch (e) {
+      setError(e);
+    }
+  }
+
   return (
     <>
       <div className="row between">
@@ -113,29 +131,39 @@ export default function Factores() {
           <h1>Factores</h1>
           <p className="sub">Administración de factores asociados a cada competencia.</p>
         </div>
-        <button onClick={() => { setForm({ ...VACIO }); setEditando(false); setErrores({}); setError(null); setExito(""); }}>+ Nuevo factor</button>
+        <button onClick={() => { setForm({ ...VACIO }); setEditando(false); setErrores({}); setError(null); setExito(""); setOcupados([]); }}>+ Nuevo factor</button>
       </div>
 
       {exito && <Alert tipo="ok" mensaje={exito} />}
       <ErrorAlert error={error} />
+
+      {creado && (
+          <div className="card">
+            <p>El factor <strong>{creado}</strong> se ha creado correctamente. ¿Desea cargar otro?</p>
+            <div className="row">
+              <button type="button" onClick={() => { setCreado(null); setForm({ ...VACIO }); setEditando(false); setErrores({}); setOcupados([]); }}>Sí</button>
+              <button type="button" className="secundario" onClick={() => setCreado(null)}>No</button>
+            </div>
+          </div>
+      )}
 
       {form && (
         <form className="card" onSubmit={guardar} noValidate>
           <h2>{editando ? `Modificar ${form.codigo}` : "Nuevo factor"}</h2>
           <div className="grid cols-2">
             <Campo etiqueta="Competencia" error={errores.codigoCompetencia}>
-              <select value={form.codigoCompetencia} disabled={editando} className={errores.codigoCompetencia ? "invalido" : ""} onChange={(e) => setForm({ ...form, codigoCompetencia: e.target.value })}>
+              <select value={form.codigoCompetencia} disabled={editando} className={errores.codigoCompetencia ? "invalido" : ""} onChange={(e) => elegirCompetencia(e.target.value)}>
                 <option value="">Seleccionar...</option>
                 {competencias.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
               </select>
             </Campo>
             <Campo etiqueta="Código" error={errores.codigo}>
-              <input type="text" value={form.codigo} disabled={editando} className={errores.codigo ? "invalido" : ""} onChange={(e) => setForm({ ...form, codigo: e.target.value })} />
+              <input type="text" value={form.codigo} disabled={editando} className={errores.codigo ? "invalido" : ""} onChange={(e) => setForm({ ...form, codigo: e.target.value.toUpperCase() })} />
             </Campo>
             <Campo etiqueta="Nombre" error={errores.nombre}>
-              <input type="text" value={form.nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              <input type="text" value={form.nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setForm({ ...form, nombre: e.target.value.toUpperCase() })} />
             </Campo>
-            <Campo etiqueta="Número de orden" error={errores.numeroOrden}>
+            <Campo etiqueta="Número de orden" error={errores.numeroOrden} ayuda={ocupados.length ? `Ya ocupados: ${ocupados.join(", ")}` : undefined}>
               <input type="number" min={1} value={form.numeroOrden} className={errores.numeroOrden ? "invalido" : ""} onChange={(e) => setForm({ ...form, numeroOrden: e.target.value })} />
             </Campo>
           </div>
@@ -143,7 +171,7 @@ export default function Factores() {
             <textarea value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
           </Campo>
           <div className="row">
-            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar"}</button>
+            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Aceptar"}</button>
             <button type="button" className="secundario" onClick={() => setForm(null)}>Cancelar</button>
           </div>
         </form>

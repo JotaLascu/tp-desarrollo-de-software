@@ -27,6 +27,13 @@ export function PuestoForm({ codigo }: { codigo?: string }) {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<unknown>(null);
   const [guardando, setGuardando] = useState(false);
+  const [creado, setCreado] = useState<string | null>(null);
+
+  function limpiar() {
+    setCod(""); setNombre(""); setDescripcion(""); setEmpresa("");
+    setFilas([{ codigoCompetencia: "", puntajeMinimo: "" }]);
+    setErrores({}); setError(null); setCreado(null);
+  }
 
   useEffect(() => {
     async function cargar() {
@@ -95,8 +102,8 @@ export function PuestoForm({ codigo }: { codigo?: string }) {
         router.push(`/puestos?ok=${encodeURIComponent(`Puesto ${codigo} actualizado correctamente.`)}`);
       } else {
         await api.post("/api/puestos", cuerpo);
-        router.push(`/puestos?ok=${encodeURIComponent(`Puesto ${cuerpo.codigo} creado correctamente.`)}`);
-      }
+        setCreado(cuerpo.nombre.toUpperCase());
+    }
     } catch (e) {
       setError(e);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -107,6 +114,22 @@ export function PuestoForm({ codigo }: { codigo?: string }) {
 
   if (cargando) return <Cargando />;
 
+  if (creado) {
+    return (
+        <div className="card narrow">
+          <h1>Puesto creado</h1>
+          <p>El puesto <strong>{creado}</strong> se ha creado correctamente. ¿Desea cargar otro?</p>
+          <div className="row">
+            <button type="button" onClick={limpiar}>Sí</button>
+            <button type="button" className="secundario"
+                    onClick={() => router.push(`/puestos?ok=${encodeURIComponent(`Puesto ${creado} creado correctamente.`)}`)}>
+              No
+            </button>
+          </div>
+        </div>
+    );
+  }
+
   return (
     <>
       <h1>{editando ? `Modificar puesto ${codigo}` : "Nuevo puesto"}</h1>
@@ -115,10 +138,10 @@ export function PuestoForm({ codigo }: { codigo?: string }) {
       <form className="card" onSubmit={guardar} noValidate>
         <div className="grid cols-2">
           <Campo etiqueta="Código" error={errores.codigo}>
-            <input type="text" value={cod} disabled={editando} className={errores.codigo ? "invalido" : ""} onChange={(e) => setCod(e.target.value)} />
+            <input type="text" value={cod} disabled={editando} className={errores.codigo ? "invalido" : ""} onChange={(e) => setCod(e.target.value.toUpperCase())} />
           </Campo>
           <Campo etiqueta="Nombre" error={errores.nombre}>
-            <input type="text" value={nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setNombre(e.target.value)} />
+            <input type="text" value={nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setNombre(e.target.value.toUpperCase())} />
           </Campo>
           <Campo etiqueta="Empresa" error={errores.empresa}>
             <select value={empresa} className={errores.empresa ? "invalido" : ""} onChange={(e) => setEmpresa(e.target.value)}>
@@ -152,7 +175,7 @@ export function PuestoForm({ codigo }: { codigo?: string }) {
         <button type="button" className="secundario" onClick={() => setFilas([...filas, { codigoCompetencia: "", puntajeMinimo: "" }])}>+ Agregar competencia</button>
 
         <div className="row" style={{ marginTop: "1.25rem" }}>
-          <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar puesto"}</button>
+          <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Aceptar"}</button>
           <button type="button" className="secundario" onClick={() => router.push("/puestos")}>Cancelar</button>
         </div>
       </form>

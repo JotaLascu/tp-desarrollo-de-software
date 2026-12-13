@@ -48,7 +48,7 @@ export default function Preguntas() {
     setExito("");
     try {
       await api.del(`/api/preguntas/${aBorrar.idPregunta}${qs({ idUsuario: leerSesion()?.usuario })}`);
-      setExito(`Pregunta "${aBorrar.nombre}" eliminada correctamente.`);
+      setExito(`Los datos de la pregunta "${aBorrar.nombre}" han sido eliminados del sistema.`);
       await cargar(f);
     } catch (e) {
       setError(e);
@@ -112,7 +112,7 @@ export default function Preguntas() {
       </div>
 
       {aBorrar && (
-        <ConfirmDialog titulo="Eliminar pregunta" mensaje={`¿Confirmás la eliminación de la pregunta "${aBorrar.nombre}"?`} confirmar="Eliminar" procesando={borrando} onConfirmar={eliminar} onCancelar={() => setABorrar(null)} />
+          <ConfirmDialog titulo="Eliminar pregunta" mensaje={`Los datos de la pregunta "${aBorrar.nombre}" serán eliminados del sistema.`} confirmar="Eliminar" procesando={borrando} onConfirmar={eliminar} onCancelar={() => setABorrar(null)} />
       )}
     </>
   );

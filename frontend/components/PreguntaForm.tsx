@@ -33,6 +33,13 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
   const [guardando, setGuardando] = useState(false);
   const [generando, setGenerando] = useState(false);
 
+  const [creada, setCreada] = useState<string | null>(null);
+
+  function limpiar() {
+    setCodComp(""); setCodFactor(""); setIdOpcion(""); setNombre(""); setEnunciado("");
+    setDescripcion(""); setPond({}); setErrores({}); setError(null); setAviso(""); setCreada(null);
+  }
+
   useEffect(() => {
     async function cargar() {
       try {
@@ -111,10 +118,10 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
     try {
       if (editando) {
         await api.put(`/api/preguntas/${idPregunta}`, cuerpo);
-        router.push(`/preguntas?ok=${encodeURIComponent("Pregunta modificada correctamente.")}`);
+        router.push(`/preguntas?ok=${encodeURIComponent("La operación ha culminado con éxito")}`);
       } else {
         await api.post("/api/preguntas", cuerpo);
-        router.push(`/preguntas?ok=${encodeURIComponent("Pregunta creada correctamente.")}`);
+        setCreada(cuerpo.nombre.toUpperCase());
       }
     } catch (e) {
       setError(e);
@@ -154,6 +161,19 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
 
   if (cargando) return <Cargando />;
 
+  if (creada) {
+    return (
+        <div className="card narrow">
+          <h1>Pregunta creada</h1>
+          <p>La pregunta <strong>{creada}</strong> se ha creado correctamente. ¿Desea cargar otra?</p>
+          <div className="row">
+            <button type="button" onClick={limpiar}>Sí</button>
+            <button type="button" className="secundario" onClick={() => router.push(`/preguntas?ok=${encodeURIComponent(`La pregunta ${creada} se ha creado correctamente.`)}`)}>No</button>
+          </div>
+        </div>
+    );
+  }
+
   return (
     <>
       <h1>{editando ? "Modificar pregunta" : "Nueva pregunta"}</h1>
@@ -184,13 +204,13 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
         </div>
 
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input type="text" value={nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setNombre(e.target.value)} />
+          <input type="text" value={nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setNombre(e.target.value.toUpperCase() )} />
         </Campo>
         <Campo etiqueta="Pregunta (enunciado)" error={errores.enunciado}>
-          <textarea value={enunciado} className={errores.enunciado ? "invalido" : ""} onChange={(e) => setEnunciado(e.target.value)} />
+          <textarea value={enunciado} className={errores.enunciado ? "invalido" : ""} onChange={(e) => setEnunciado(e.target.value.toUpperCase() )} />
         </Campo>
         <Campo etiqueta="Descripción" ayuda="opcional" error={errores.descripcion}>
-          <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+          <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value.toUpperCase() )} />
         </Campo>
 
         {!editando && (
@@ -222,7 +242,7 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
         )}
 
         <div className="row" style={{ marginTop: "1.25rem" }}>
-          <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar pregunta"}</button>
+          <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Aceptar"}</button>
           <button type="button" className="secundario" onClick={() => router.push("/preguntas")}>Cancelar</button>
         </div>
       </form>

@@ -28,6 +28,7 @@ export default function OpcionesRespuesta() {
   const [guardando, setGuardando] = useState(false);
   const [aBorrar, setABorrar] = useState<OpcionRespuesta | null>(null);
   const [borrando, setBorrando] = useState(false);
+  const [creada, setCreada] = useState<string | null>(null);
 
   const cargar = useCallback(async (nombre: string) => {
     try {
@@ -75,7 +76,10 @@ export default function OpcionesRespuesta() {
         setExito("Opción de respuesta actualizada correctamente.");
       } else {
         await api.post("/api/opciones-respuesta", cuerpo);
-        setExito(`Opción de respuesta "${cuerpo.nombre}" creada correctamente.`);
+        setCreada(cuerpo.nombre.toUpperCase());
+        setForm(null);
+        await cargar(filtro);
+        return;
       }
       setForm(null);
       await cargar(filtro);
@@ -116,15 +120,25 @@ export default function OpcionesRespuesta() {
       {exito && <Alert tipo="ok" mensaje={exito} />}
       <ErrorAlert error={error} />
 
+      {creada && (
+          <div className="card">
+            <p>La opción <strong>{creada}</strong> se ha creado correctamente. ¿Desea cargar otra?</p>
+            <div className="row">
+              <button type="button" onClick={() => { setCreada(null); setForm({ ...VACIO, items: VACIO.items.map((i) => ({ ...i })) }); setErrores({}); }}>Sí</button>
+              <button type="button" className="secundario" onClick={() => setCreada(null)}>No</button>
+            </div>
+          </div>
+      )}
+
       {form && (
         <form className="card" onSubmit={guardar} noValidate>
           <h2>{form.idOpcionRespuesta ? `Modificar "${form.nombre}"` : "Nueva opción de respuesta"}</h2>
           <div className="grid cols-2">
             <Campo etiqueta="Nombre" error={errores.nombre}>
-              <input type="text" value={form.nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              <input type="text" value={form.nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setForm({ ...form, nombre: e.target.value.toUpperCase() })} />
             </Campo>
             <Campo etiqueta="Descripción">
-              <input type="text" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
+              <input type="text" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value.toUpperCase() })} />
             </Campo>
           </div>
           <h2>Ítems (de menor a mayor)</h2>
@@ -133,7 +147,7 @@ export default function OpcionesRespuesta() {
             <div key={i} className="row" style={{ alignItems: "flex-start" }}>
               <span style={{ paddingTop: ".75rem", width: "1.5rem" }}>{i + 1}.</span>
               <div style={{ flex: 1 }}>
-                <input type="text" value={it.descripcion} placeholder="Descripción del ítem" aria-label={`Ítem ${i + 1}`} className={errores[`item${i}`] ? "invalido" : ""} onChange={(e) => setForm({ ...form, items: form.items.map((x, j) => (j === i ? { descripcion: e.target.value } : x)) })} />
+                <input type="text" value={it.descripcion} placeholder="Descripción del ítem" aria-label={`Ítem ${i + 1}`} className={errores[`item${i}`] ? "invalido" : ""} onChange={(e) => setForm({ ...form, items: form.items.map((x, j) => (j === i ? { descripcion: e.target.value.toUpperCase() } : x)) })} />
                 {errores[`item${i}`] && <div className="error-campo">{errores[`item${i}`]}</div>}
               </div>
               <button type="button" className="secundario chico" disabled={form.items.length <= 2} style={{ marginTop: ".25rem" }} onClick={() => setForm({ ...form, items: form.items.filter((_, j) => j !== i) })}>Quitar</button>
@@ -143,7 +157,7 @@ export default function OpcionesRespuesta() {
             <button type="button" className="secundario" onClick={() => setForm({ ...form, items: [...form.items, { descripcion: "" }] })}>+ Agregar ítem</button>
           </div>
           <div className="row" style={{ marginTop: "1rem" }}>
-            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar"}</button>
+            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Aceptar"}</button>
             <button type="button" className="secundario" onClick={() => setForm(null)}>Cancelar</button>
           </div>
         </form>
