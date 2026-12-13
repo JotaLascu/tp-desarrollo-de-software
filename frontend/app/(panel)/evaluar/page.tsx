@@ -18,6 +18,7 @@ export default function Evaluar() {
   const [generando, setGenerando] = useState(false);
   const [generados, setGenerados] = useState<CandidatoCuestionario[] | null>(null);
   const [idEvaluacion, setIdEvaluacion] = useState<number | null>(null);
+  const puestoSel = puestos.find((p) => p.codigo === codPuesto);
 
   useEffect(() => {
     Promise.all([api.get<Puesto[]>("/api/puestos"), api.get<Candidato[]>("/api/candidatos")])
@@ -75,14 +76,25 @@ export default function Evaluar() {
 
   return (
     <>
+      <style>{`
+        @media print {
+        body * { visibility: hidden; }
+        .imprimible, .imprimible * { visibility: visible; }
+        .imprimible { position: absolute; left: 0; top: 0; width: 100%; border: none; box-shadow: none; }
+        .no-imprimir { display: none !important; }
+        }
+      `}</style>
       <h1>Evaluar candidatos</h1>
       <p className="sub">Seleccioná el puesto y los candidatos para generar cuestionarios y claves de acceso únicas.</p>
 
       <ErrorAlert error={error} />
 
       {generados && (
-        <div className="card">
-          <Alert tipo="ok" mensaje={`Se generaron ${generados.length} cuestionario(s). Entregá a cada candidato su clave de acceso.`} />
+          <div className="card imprimible">
+            <div className="no-imprimir">
+              <Alert tipo="ok" mensaje={`Se generaron ${generados.length} cuestionario(s). Entregá a cada candidato su clave de acceso.`} />
+            </div>
+            <h2>Claves de acceso: {puestos.find((p) => p.codigo === codPuesto)?.nombre}</h2>
           <div className="tabla-scroll">
             <table>
               <thead><tr><th>Candidato</th><th>Documento</th><th>Clave de acceso</th><th>Bloques</th></tr></thead>
@@ -98,7 +110,7 @@ export default function Evaluar() {
               </tbody>
             </table>
           </div>
-          <div className="row" style={{ marginTop: "1rem" }}>
+          <div className="row no-imprimir" style={{ marginTop: "1rem" }}>
             <button onClick={descargarClaves} disabled={idEvaluacion === null}>Descargar planilla de claves (CSV)</button>
             <button className="secundario" onClick={() => window.print()}>Imprimir</button>
           </div>
@@ -114,6 +126,17 @@ export default function Evaluar() {
           </select>
           {errores.puesto && <div className="error-campo" role="alert">{errores.puesto}</div>}
         </label>
+
+        {puestoSel && (
+            <div style={{ margin: ".5rem 0 1rem" }}>
+              <strong>{puestoSel.nombre}</strong> — {puestoSel.empresa}
+              <ul>
+                {puestoSel.caracteristicas.map((c) => (
+                    <li key={c.codigoCompetencia}>{c.nombreCompetencia}: puntaje mínimo {c.puntajeMinimo}</li>
+                ))}
+              </ul>
+            </div>
+        )}
 
         <div className="row between">
           <h2 style={{ margin: 0 }}>Candidatos ({seleccion.size} seleccionados)</h2>

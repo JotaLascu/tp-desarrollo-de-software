@@ -156,7 +156,7 @@ class GestorReportesTest {
         when(cuestionarioDAO.buscarPorEvaluaciones(List.of(5L))).thenReturn(List.of(a, b));
         DocumentoDTO d = gestor.generarDocumento(TipoReporte.EXCEL_CLAVES, params(null, 5L));
         String texto = new String(d.getContenido(), StandardCharsets.UTF_8);
-        assertEquals("claves_acceso.csv", d.getNombreArchivo());
+        assertTrue(d.getNombreArchivo().matches("\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-CLAVES\\.csv"));
         assertTrue(texto.indexOf("BBBB2222") < texto.indexOf("AAAA1111"));
         assertThrows(ReglaNegocioException.class, () -> gestor.generarDocumento(TipoReporte.EXCEL_CLAVES, params(null)));
         assertThrows(ReglaNegocioException.class,
