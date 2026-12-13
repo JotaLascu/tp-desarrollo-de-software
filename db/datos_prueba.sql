@@ -128,7 +128,7 @@ INSERT INTO candidato (nro_candidato, nombre, apellido, tipo_documento, nro_docu
  (1006, 'Tomás',    'Acosta',    'DNI', '29888000', '1988-05-17', 'H', 'Argentina', 'tomas.acosta@example.com',   'Secundaria completa',    FALSE),
  (1007, 'Valentina','Ibarra',    'LC',  '4123456',  '1993-12-25', 'M', 'Argentina', 'valentina.ibarra@example.com','Universitaria completa', FALSE),
  (1008, 'Martín',   'Quiroga',   'DNI', '36111999', '1998-04-04', 'H', 'Argentina', 'martin.quiroga@example.com', 'Terciaria incompleta',   FALSE),
- (1009, 'Sofía',    'Navarro',   'PP',  'AA123456', '1990-08-08', 'M', 'Uruguaya',  'sofia.navarro@example.com',  'Universitaria completa', FALSE),
+ (1009, 'Sofía',    'Navarro',   'PP',  'AA123456', '1990-08-08', 'M', 'Uruguay',  'sofia.navarro@example.com',  'Universitaria completa', FALSE),
  (1010, 'Pablo',    'Méndez',    'DNI', '27555444', '1986-02-19', 'H', 'Argentina', 'pablo.mendez@example.com',   'Posgrado',               FALSE),
  (1011, 'Carla',    'Benítez',   'DNI', '34777888', '1996-06-06', 'M', 'Argentina', 'carla.benitez@example.com',  'Universitaria completa', FALSE),
  (1012, 'Nicolás',  'Ortiz',     'DNI', '32000111', '1994-10-10', 'H', 'Argentina', 'nicolas.ortiz@example.com',  'Universitaria completa', FALSE);
@@ -180,7 +180,7 @@ BEGIN
   FOR r IN
     SELECT x.id_pregunta
     FROM (SELECT p.id_pregunta, p.codigo_factor,
-                 row_number() OVER (PARTITION BY p.codigo_factor ORDER BY p.id_pregunta) AS rn
+          row_number() OVER (PARTITION BY p.codigo_factor ORDER BY p.id_pregunta) AS rn
           FROM pregunta p
           JOIN factor f ON f.codigo = p.codigo_factor
           JOIN puesto_competencia pc ON pc.codigo_competencia = f.codigo_competencia
