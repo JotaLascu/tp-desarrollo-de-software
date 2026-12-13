@@ -139,6 +139,10 @@ export interface OrdenMeritoItem {
   puntajeTotal: number;
   aprobado: boolean;
   estadoCuestionario: string;
+  fechaInicio?: string | null;
+  fechaFin?: string | null;
+  ultimoIngreso?: string | null;
+  cantidadAccesos?: number | null;
   detalleCompetencias: CompetenciaPuntaje[];
 }
 
@@ -149,6 +153,7 @@ export interface OrdenMerito {
   totalEvaluados: number;
   totalAprobados: number;
   ranking: OrdenMeritoItem[];
+  otros: OrdenMeritoItem[];
 }
 
 export interface Documento {
