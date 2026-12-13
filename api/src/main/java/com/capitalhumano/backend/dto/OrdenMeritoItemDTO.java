@@ -18,6 +18,10 @@ public class OrdenMeritoItemDTO {
     private Boolean aprobado;
     private String estadoCuestionario;
     private LocalDateTime fechaCalculo;
+    private LocalDateTime fechaInicio;
+    private LocalDateTime fechaFin;
+    private LocalDateTime ultimoIngreso;
+    private Integer cantidadAccesos;
     private List<CompetenciaPuntajeDTO> detalleCompetencias = new ArrayList<>();
 
     public OrdenMeritoItemDTO() {
@@ -55,6 +59,18 @@ public class OrdenMeritoItemDTO {
 
     public LocalDateTime getFechaCalculo() { return fechaCalculo; }
     public void setFechaCalculo(LocalDateTime fechaCalculo) { this.fechaCalculo = fechaCalculo; }
+
+    public LocalDateTime getFechaInicio() { return fechaInicio; }
+    public void setFechaInicio(LocalDateTime fechaInicio) { this.fechaInicio = fechaInicio; }
+
+    public LocalDateTime getFechaFin() { return fechaFin; }
+    public void setFechaFin(LocalDateTime fechaFin) { this.fechaFin = fechaFin; }
+
+    public LocalDateTime getUltimoIngreso() { return ultimoIngreso; }
+    public void setUltimoIngreso(LocalDateTime ultimoIngreso) { this.ultimoIngreso = ultimoIngreso; }
+
+    public Integer getCantidadAccesos() { return cantidadAccesos; }
+    public void setCantidadAccesos(Integer cantidadAccesos) { this.cantidadAccesos = cantidadAccesos; }
 
     public List<CompetenciaPuntajeDTO> getDetalleCompetencias() { return detalleCompetencias; }
     public void setDetalleCompetencias(List<CompetenciaPuntajeDTO> detalleCompetencias) { this.detalleCompetencias = detalleCompetencias; }
