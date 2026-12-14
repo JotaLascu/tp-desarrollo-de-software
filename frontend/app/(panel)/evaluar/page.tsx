@@ -19,6 +19,8 @@ export default function Evaluar() {
   const [generados, setGenerados] = useState<CandidatoCuestionario[] | null>(null);
   const [idEvaluacion, setIdEvaluacion] = useState<number | null>(null);
   const puestoSel = puestos.find((p) => p.codigo === codPuesto);
+  const [exportando, setExportando] = useState(false);
+  const [mensajeExportacion, setMensajeExportacion] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([api.get<Puesto[]>("/api/puestos"), api.get<Candidato[]>("/api/candidatos")])
@@ -53,6 +55,7 @@ export default function Evaluar() {
         idUsuarioConsultor: leerSesion()?.usuario,
       });
       setGenerados(r);
+      setMensajeExportacion(null);
       setSeleccion(new Set());
       const evs = await api.get<Evaluacion[]>(`/api/evaluaciones?codigoPuesto=${encodeURIComponent(codPuesto)}`);
       setIdEvaluacion(evs.length ? Math.max(...evs.map((x) => x.idEvaluacion)) : null);
@@ -66,11 +69,19 @@ export default function Evaluar() {
 
   async function descargarClaves() {
     if (idEvaluacion === null) return;
+    setError(null);
+    setMensajeExportacion(null);
+    setExportando(true);
     try {
       const doc = await api.post<Documento>("/api/reportes/claves", { idsEvaluaciones: [idEvaluacion] });
-      descargarDocumento(doc);
+      const res = await descargarDocumento(doc);
+      if (res) {
+        setMensajeExportacion(`Se guardó "${res.nombreArchivo}" ${res.detalleUbicacion}.`);
+      }
     } catch (err) {
       setError(err);
+    } finally {
+      setExportando(false);
     }
   }
 
@@ -111,9 +122,16 @@ export default function Evaluar() {
             </table>
           </div>
           <div className="row no-imprimir" style={{ marginTop: "1rem" }}>
-            <button onClick={descargarClaves} disabled={idEvaluacion === null}>Descargar planilla de claves (CSV)</button>
+            <button onClick={descargarClaves} disabled={idEvaluacion === null || exportando}>
+              {exportando ? "Exportando..." : "Descargar planilla de claves (CSV)"}
+            </button>
             <button className="secundario" onClick={() => window.print()}>Imprimir</button>
           </div>
+          {mensajeExportacion && (
+              <div className="no-imprimir" style={{ marginTop: ".75rem" }}>
+                <Alert tipo="ok" mensaje={mensajeExportacion} />
+              </div>
+          )}
         </div>
       )}
 
