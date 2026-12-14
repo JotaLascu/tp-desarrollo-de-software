@@ -130,40 +130,31 @@ Todos los errores responden con `ResultadoValidacionDTO`. Usuario para auditorí
 | 28 | `POST /api/reportes/orden-merito` `{codigoPuesto, formato: "CSV"\|"HTML"}` | Documento descargable (`contenido` en base64) |
 
 ### Ejemplos con curl
-
 ```bash
 # CU01 – login consultor
-curl -s -X POST localhost:8080/api/auth/consultor -H 'Content-Type: application/json' -d '{"usuario":"jperez","clave":"1234"}'
+'{"usuario":"jperez","clave":"1234"}' | curl.exe -i -X POST http://localhost:8080/api/auth/consultor -H "Content-Type: application/json" -d "@-"
 
 # CU13 – alta de competencia
-curl -s -X POST localhost:8080/api/competencias -H 'Content-Type: application/json' \
-  -d '{"codigo":"TEC_DOCKER","nombre":"Contenedores","tipoCompetencia":"TECNICA","tecnologia":"Docker"}'
+'{"codigo":"TEC_DOCKER","nombre":"Contenedores","tipoCompetencia":"TECNICA","tecnologia":"Docker"}' | curl.exe -i -X POST http://localhost:8080/api/competencias -H "Content-Type: application/json" -d "@-"
 
 # CU17 – alta de factor
-curl -s -X POST localhost:8080/api/factores -H 'Content-Type: application/json' \
-  -d '{"codigo":"DOCK_IMG","nombre":"Imágenes","numeroOrden":1,"codigoCompetencia":"TEC_DOCKER"}'
+'{"codigo":"DOCK_IMG","nombre":"Im\u00e1genes","numeroOrden":1,"codigoCompetencia":"TEC_DOCKER"}' | curl.exe -i -X POST http://localhost:8080/api/factores -H "Content-Type: application/json" -d "@-"
 
 # CU09 – alta de puesto
-curl -s -X POST localhost:8080/api/puestos -H 'Content-Type: application/json' \
-  -d '{"codigo":"DEVOPS","nombre":"DevOps","empresa":"Tecnosoft SRL","caracteristicas":[{"codigoCompetencia":"TEC_DOCKER","puntajeMinimo":3}]}'
+'{"codigo":"DEVOPS","nombre":"DevOps","empresa":"Tecnosoft SRL","caracteristicas":[{"codigoCompetencia":"TEC_DOCKER","puntajeMinimo":3}]}' | curl.exe -i -X POST http://localhost:8080/api/puestos -H "Content-Type: application/json" -d "@-"
 
 # CU24/29 – alta de opción de respuesta
-curl -s -X POST localhost:8080/api/opciones-respuesta -H 'Content-Type: application/json' \
-  -d '{"nombre":"Si/No","opciones":[{"descripcion":"No","orden":1},{"descripcion":"Si","orden":2}]}'
-
-# CU06 – importar candidatos
-curl -s -X POST localhost:8080/api/candidatos/importar -F archivo=@candidatos.csv
+'{"nombre":"Si/No","opciones":[{"descripcion":"No","orden":1},{"descripcion":"Si","orden":2}]}' | curl.exe -i -X POST http://localhost:8080/api/opciones-respuesta -H "Content-Type: application/json" -d "@-"
 
 # CU25 – evaluar candidatos de un puesto
-curl -s -X POST localhost:8080/api/evaluaciones -H 'Content-Type: application/json' \
-  -d '{"nrosCandidatos":["1006","1007"],"codigoPuesto":"DEV_BACK","idUsuarioConsultor":"jperez"}'
+'{"nrosCandidatos":["1006","1007"],"codigoPuesto":"DEV_BACK","idUsuarioConsultor":"jperez"}' | curl.exe -i -X POST http://localhost:8080/api/evaluaciones -H "Content-Type: application/json" -d "@-"
 
 # CU26 – iniciar el cuestionario de demo y pedir el primer bloque
-curl -s -X POST localhost:8080/api/cuestionarios/iniciar -H 'Content-Type: application/json' -d '{"claveAcceso":"DEMO0001"}'
-curl -s localhost:8080/api/cuestionarios/5/bloque-actual
+'{"claveAcceso":"DEMO0001"}' | curl.exe -i -X POST http://localhost:8080/api/cuestionarios/iniciar -H "Content-Type: application/json" -d "@-"
+curl.exe -i http://localhost:8080/api/cuestionarios/5/bloque-actual
 
 # CU28 – orden de mérito
-curl -s 'localhost:8080/api/reportes/orden-merito?codigoPuesto=DEV_BACK'
+curl.exe -i "http://localhost:8080/api/reportes/orden-merito?codigoPuesto=DEV_BACK"
 ```
 
 **Formato del CSV de candidatos** (UTF-8, `;` o `,`, con encabezado):
