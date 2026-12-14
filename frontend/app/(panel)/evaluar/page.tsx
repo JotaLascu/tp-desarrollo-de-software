@@ -18,6 +18,9 @@ export default function Evaluar() {
   const [generando, setGenerando] = useState(false);
   const [generados, setGenerados] = useState<CandidatoCuestionario[] | null>(null);
   const [idEvaluacion, setIdEvaluacion] = useState<number | null>(null);
+  const puestoSel = puestos.find((p) => p.codigo === codPuesto);
+  const [exportando, setExportando] = useState(false);
+  const [mensajeExportacion, setMensajeExportacion] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([api.get<Puesto[]>("/api/puestos"), api.get<Candidato[]>("/api/candidatos")])
@@ -52,6 +55,7 @@ export default function Evaluar() {
         idUsuarioConsultor: leerSesion()?.usuario,
       });
       setGenerados(r);
+      setMensajeExportacion(null);
       setSeleccion(new Set());
       const evs = await api.get<Evaluacion[]>(`/api/evaluaciones?codigoPuesto=${encodeURIComponent(codPuesto)}`);
       setIdEvaluacion(evs.length ? Math.max(...evs.map((x) => x.idEvaluacion)) : null);
@@ -65,24 +69,43 @@ export default function Evaluar() {
 
   async function descargarClaves() {
     if (idEvaluacion === null) return;
+    setError(null);
+    setMensajeExportacion(null);
+    setExportando(true);
     try {
       const doc = await api.post<Documento>("/api/reportes/claves", { idsEvaluaciones: [idEvaluacion] });
-      descargarDocumento(doc);
+      const res = await descargarDocumento(doc);
+      if (res) {
+        setMensajeExportacion(`Se guardó "${res.nombreArchivo}" ${res.detalleUbicacion}.`);
+      }
     } catch (err) {
       setError(err);
+    } finally {
+      setExportando(false);
     }
   }
 
   return (
     <>
+      <style>{`
+        @media print {
+        body * { visibility: hidden; }
+        .imprimible, .imprimible * { visibility: visible; }
+        .imprimible { position: absolute; left: 0; top: 0; width: 100%; border: none; box-shadow: none; }
+        .no-imprimir { display: none !important; }
+        }
+      `}</style>
       <h1>Evaluar candidatos</h1>
       <p className="sub">Seleccioná el puesto y los candidatos para generar cuestionarios y claves de acceso únicas.</p>
 
       <ErrorAlert error={error} />
 
       {generados && (
-        <div className="card">
-          <Alert tipo="ok" mensaje={`Se generaron ${generados.length} cuestionario(s). Entregá a cada candidato su clave de acceso.`} />
+        <div className="card imprimible">
+          <div className="no-imprimir">
+            <Alert tipo="ok" mensaje={`Se generaron ${generados.length} cuestionario(s). Entregá a cada candidato su clave de acceso.`} />
+          </div>
+          <h2>Claves de acceso: {puestos.find((p) => p.codigo === codPuesto)?.nombre}</h2>
           <div className="tabla-scroll">
             <table>
               <thead><tr><th>Candidato</th><th>Documento</th><th>Clave de acceso</th><th>Bloques</th></tr></thead>
@@ -98,10 +121,17 @@ export default function Evaluar() {
               </tbody>
             </table>
           </div>
-          <div className="row" style={{ marginTop: "1rem" }}>
-            <button onClick={descargarClaves} disabled={idEvaluacion === null}>Descargar planilla de claves (CSV)</button>
+          <div className="row no-imprimir" style={{ marginTop: "1rem" }}>
+            <button onClick={descargarClaves} disabled={idEvaluacion === null || exportando}>
+              {exportando ? "Exportando..." : "Descargar planilla de claves (CSV)"}
+            </button>
             <button className="secundario" onClick={() => window.print()}>Imprimir</button>
           </div>
+          {mensajeExportacion && (
+            <div className="no-imprimir" style={{ marginTop: ".75rem" }}>
+              <Alert tipo="ok" mensaje={mensajeExportacion} />
+            </div>
+          )}
         </div>
       )}
 
@@ -114,6 +144,17 @@ export default function Evaluar() {
           </select>
           {errores.puesto && <div className="error-campo" role="alert">{errores.puesto}</div>}
         </label>
+
+        {puestoSel && (
+          <div style={{ margin: ".5rem 0 1rem" }}>
+            <strong>{puestoSel.nombre}</strong> — {puestoSel.empresa}
+            <ul>
+              {puestoSel.caracteristicas.map((c) => (
+                <li key={c.codigoCompetencia}>{c.nombreCompetencia}: puntaje mínimo {c.puntajeMinimo}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="row between">
           <h2 style={{ margin: 0 }}>Candidatos ({seleccion.size} seleccionados)</h2>
@@ -136,8 +177,21 @@ export default function Evaluar() {
               </thead>
               <tbody>
                 {visibles.map((c) => (
-                  <tr key={c.nroCandidato}>
-                    <td><input type="checkbox" aria-label={`Seleccionar ${c.apellido}`} checked={seleccion.has(c.nroCandidato)} onChange={() => alternar(c.nroCandidato)} /></td>
+                  <tr
+                    key={c.nroCandidato}
+                    className={seleccion.has(c.nroCandidato) ? "seleccionada" : undefined}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => alternar(c.nroCandidato)}
+                  >
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleccionar ${c.apellido}`}
+                        checked={seleccion.has(c.nroCandidato)}
+                        onChange={() => alternar(c.nroCandidato)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </td>
                     <td>{c.nroCandidato}</td>
                     <td>{c.apellido}, {c.nombre}</td>
                     <td>{c.tipoDocumento} {c.nroDocumento}</td>

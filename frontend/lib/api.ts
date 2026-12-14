@@ -74,10 +74,54 @@ export const api = {
   },
 };
 
+export interface ResultadoDescarga {
+  metodo: "picker" | "descarga";
+  nombreArchivo: string;
+  detalleUbicacion: string;
+}
+
 /** Descarga en el navegador un documento recibido del backend (contenido en base64). */
-export function descargarDocumento(doc: Documento): void {
+export async function descargarDocumento(doc: Documento): Promise<ResultadoDescarga | null> {
   const bytes = Uint8Array.from(atob(doc.contenido), (c) => c.charCodeAt(0));
   const blob = new Blob([bytes], { type: doc.contentType });
+
+  const pickerWindow = window as Window & {
+    showSaveFilePicker?: (options?: {
+      suggestedName?: string;
+      types?: Array<{
+        description?: string;
+        accept: Record<string, string[]>;
+      }>;
+    }) => Promise<FileSystemFileHandle>;
+  };
+
+  if (typeof pickerWindow.showSaveFilePicker === "function") {
+    try {
+      const handle = await pickerWindow.showSaveFilePicker({
+        suggestedName: doc.nombreArchivo,
+        types: [
+          {
+            description: "Planilla CSV compatible con Excel",
+            accept: { "text/csv": [".csv"] },
+          },
+        ],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+
+      return {
+        metodo: "picker",
+        nombreArchivo: handle.name || doc.nombreArchivo,
+        detalleUbicacion: "en la ubicación elegida en el cuadro de guardado",
+      };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return null;
+      }
+    }
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -86,4 +130,10 @@ export function descargarDocumento(doc: Documento): void {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+
+  return {
+    metodo: "descarga",
+    nombreArchivo: doc.nombreArchivo,
+    detalleUbicacion: "en la carpeta de descargas configurada en tu navegador",
+  };
 }

@@ -85,7 +85,7 @@ class GestorFactoresTest {
         Factor otro = Fixtures.factor(competencia, "F9", 1, 0, Fixtures.opcionLikert());
         otro.setNombre("factor UNO");
         when(factorDAO.buscarPorCodigo("F1")).thenReturn(otro);
-        when(factorDAO.buscar("", "Factor uno")).thenReturn(List.of(otro));
+        when(factorDAO.buscar("", "FACTOR UNO")).thenReturn(List.of(otro));
         when(factorDAO.buscarPorCompetencia("C1")).thenReturn(List.of(otro));
         ReglaNegocioException ex = assertThrows(ReglaNegocioException.class, () -> gestor.darAltaFactor(dto()));
         assertEquals(3, ex.getDetalles().size());
@@ -100,7 +100,7 @@ class GestorFactoresTest {
         d.setNombre("Nuevo nombre");
         d.setNumeroOrden(2);
         FactorDTO r = gestor.modificarFactor("F1", d);
-        assertEquals("Nuevo nombre", r.getNombre());
+        assertEquals("NUEVO NOMBRE", r.getNombre());
         assertEquals(2, r.getNumeroOrden());
         verify(factorDAO).actualizar(f);
     }
@@ -111,7 +111,7 @@ class GestorFactoresTest {
         Factor otro = Fixtures.factor(competencia, "F2", 2, 0, Fixtures.opcionLikert());
         otro.setNombre("Repetido");
         when(factorDAO.buscarPorCodigo("F1")).thenReturn(f);
-        when(factorDAO.buscar("", "Repetido")).thenReturn(List.of(otro));
+        when(factorDAO.buscar("", "REPETIDO")).thenReturn(List.of(otro));
         when(factorDAO.buscarPorCompetencia("C1")).thenReturn(List.of(f, otro));
 
         FactorDTO invalido = new FactorDTO();

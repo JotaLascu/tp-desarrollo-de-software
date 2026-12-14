@@ -4,6 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 
@@ -59,8 +63,22 @@ public class ExportadorExcelClaves implements EstrategiaExportacion {
         DocumentoDTO doc = new DocumentoDTO();
         doc.setContenido(sb.toString().getBytes(StandardCharsets.UTF_8));
         doc.setExtension("csv");
-        doc.setNombreArchivo("claves_acceso.csv");
+        doc.setNombreArchivo(nombreArchivo(cuestionarios));
         doc.setContentType("text/csv; charset=UTF-8");
         return doc;
+    }
+    /** Nombre segun el diseno: aaaa-mm-dd-hh-mm-NombreFuncion. */
+    private String nombreArchivo(List<Cuestionario> cuestionarios) {
+        String funcion = cuestionarios.stream()
+                .map(Cuestionario::getEvaluacion)
+                .filter(Objects::nonNull)
+                .map(e -> e.getPuesto())
+                .filter(Objects::nonNull)
+                .map(p -> p.getNombre())
+                .findFirst()
+                .orElse("CLAVES");
+        String sello = LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires"))
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm"));
+        return sello + "-" + funcion.trim().replaceAll("[^\\p{L}\\p{Nd}]+", "_") + ".csv";
     }
 }

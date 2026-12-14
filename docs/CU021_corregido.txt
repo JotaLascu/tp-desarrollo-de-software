@@ -1,129 +1,122 @@
 @startuml
+title CU021 - Dar de alta Pregunta
+
 skinparam SequenceParticipantBackgroundColor #FFFFFF
 skinparam SequenceParticipantBorderColor #000000
-
 
 footbox on
 
 actor Consultor
-participant "UI : PantallaAltaPregunta" as UI
+participant "UI : PreguntaForm" as UI
+participant "CompetenciaController" as CompCtrl
+participant "FactorController" as FactCtrl
+participant "OpcionRespuestaController" as OpcCtrl
+participant "PreguntaController" as PregCtrl
 participant "GestorPreguntas" as Gestor
-participant "CompetenciaDAO" as CompDAO
 participant "FactorDAO" as FactDAO
 participant "OpcionRespuestaDAO" as OpcDAO
 participant "PreguntaDAO" as PregDAO
 
-Consultor -> UI : Selecciona "Nueva Pregunta"
+Consultor -> UI : Selecciona "+ Nueva pregunta"
 activate UI
 
-' ============================================================
-' LOOP EXTERNO: "¿Desea cargar otra?" -> "SI" vuelve al paso 1
-' ============================================================
-loop Mientras el Consultor elija cargar otra pregunta ("SI")
+' --- INICIALIZACIÓN DE LA PANTALLA (carga paralela de catálogos) ---
+UI -> CompCtrl : GET /api/competencias
+activate CompCtrl
+CompCtrl --> UI : ResponseEntity<List<CompetenciaDTO>> (200)
+deactivate CompCtrl
 
-    ' --- INICIALIZACIÓN DE LA PANTALLA ---
-    UI -> Gestor : obtenerCompetencias()
-    activate Gestor
-    Gestor -> CompDAO : buscarTodas()
-    activate CompDAO
-    CompDAO --> Gestor : List<Competencia>
-    deactivate CompDAO
-    Gestor --> UI : List<CompetenciaDTO>
-    deactivate Gestor
+UI -> FactCtrl : GET /api/factores
+activate FactCtrl
+FactCtrl --> UI : ResponseEntity<List<FactorDTO>> (200)
+deactivate FactCtrl
 
-    UI -> Gestor : obtenerOpcionesRespuesta()
-    activate Gestor
-    Gestor -> OpcDAO : buscar("")
-    activate OpcDAO
-    note right of OpcDAO : Nombre vacío devuelve todas las opciones (igual que CU024)
-    OpcDAO --> Gestor : List<OpcionRespuesta>
-    deactivate OpcDAO
-    Gestor --> UI : List<OpcionRespuestaDTO> (con sus ítems)
-    deactivate Gestor
+UI -> OpcCtrl : GET /api/opciones-respuesta
+activate OpcCtrl
+OpcCtrl --> UI : ResponseEntity<List<OpcionRespuestaDTO>> (200)
+deactivate OpcCtrl
 
-    UI --> Consultor : Muestra pantalla de alta con desplegables cargados (Competencia y Opción de Respuesta)
+UI --> Consultor : Muestra formulario de alta con desplegables cargados (Competencia, Factor, Opción de respuesta)
 
-    ' --- SELECCIÓN DE COMPETENCIA Y CARGA DE FACTORES ---
-    Consultor -> UI : Selecciona una Competencia
-    UI -> Gestor : obtenerFactoresPorCompetencia(codigoCompetencia)
-    activate Gestor
-    Gestor -> FactDAO : buscarPorCompetencia(codigoCompetencia)
-    activate FactDAO
-    FactDAO --> Gestor : List<Factor>
-    deactivate FactDAO
-    Gestor --> UI : List<FactorDTO>
-    deactivate Gestor
-    UI --> Consultor : Carga desplegable de Factores asociados
+' --- SELECCIÓN DE COMPETENCIA Y FACTOR ---
+Consultor -> UI : Selecciona una Competencia
+UI --> Consultor : Filtra y habilita desplegable de Factores asociados
 
-    ' --- SELECCIÓN DE OPCIÓN DE RESPUESTA: GRILLA DE ÍTEMS ---
-    Consultor -> UI : Selecciona una Opción de Respuesta
-    UI --> Consultor : Muestra grilla de ítems (Orden, Descripción, Ponderación editable) ordenada por Orden
-    note right of UI : Los ítems ya vienen dentro de OpcionRespuestaDTO.\nNo requiere una nueva consulta
+Consultor -> UI : Selecciona un Factor
 
-    ' --- FLUJO OPCIONAL: GENERAR CON IA (CU 33) ---
-    opt Presiona "Generar con IA"
-        Consultor -> UI : Presiona "Generar con IA"
+' --- SELECCIÓN DE OPCIÓN DE RESPUESTA: GRILLA DE ÍTEMS ---
+Consultor -> UI : Selecciona una Opción de Respuesta
+UI --> Consultor : Muestra ítems ordenados por Orden con campo numérico editable de Ponderación (suma requerida = 10)
+note right of UI : Los ítems (ItemOpcionDTO) ya vienen dentro de OpcionRespuestaDTO.
 
-        ref over UI
-            CU033 - Generar pregunta con IA
-        end
+' --- FLUJO OPCIONAL: GENERAR CON IA (CU 33) ---
+opt Presiona "Generar sugerencia con IA"
+    Consultor -> UI : Presiona "Generar sugerencia con IA"
 
-        note right of UI
-            Al finalizar CU033 (con éxito o con error
-            de comunicación con el servicio) retorna
-            al paso 2 de CU021. Si hubo éxito, el
-            formulario queda con los datos generados.
-        end note
+    ref over UI
+        CU033 - Generar pregunta con IA
     end
 
-    ' ========================================================
-    ' LOOP DE REINTENTO (paso 2 y flujos alternativos 2.A, 2.B, 2.C)
-    ' ========================================================
-    loop Mientras haya errores de validación
+    note right of UI
+        Invoca POST /api/preguntas/generar-ia (GeneracionIADTO).
+        Si tiene éxito, precompleta nombre, enunciado y descripción
+        en el formulario para su revisión antes de guardar.
+    end note
+end
 
-        ' --- FLUJO ALTERNATIVO 1.A.2: CANCELAR ---
-        break Presiona "Cancelar" (en cualquier momento del formulario)
-            Consultor -> UI : Presiona "Cancelar"
-            UI --> Consultor : Finaliza CU021 y retorna control a Gestionar Preguntas (CU020)
-        end
+' ========================================================
+' LOOP DE VALIDACIÓN Y GUARDADO
+' ========================================================
+loop Mientras haya errores de validación
 
-        Consultor -> UI : Ingresa datos (nombre, pregunta, descripción), carga las ponderaciones de los ítems y presiona "Aceptar"
-        UI -> UI : tomarDatosNuevaPregunta()
+    break Presiona "Cancelar"
+        Consultor -> UI : Presiona "Cancelar"
+        UI --> Consultor : Redirige a /preguntas (CU020) sin guardar cambios
+    end
 
-        UI -> Gestor : agregarPregunta(preguntaDTO)
+    Consultor -> UI : Completa nombre, enunciado, descripción (opcional), ponderaciones y presiona "Guardar pregunta"
+    UI -> UI : validar()
+
+    alt Validación local falla (campos requeridos, longitud, ponderación < 0 o suma != 10)
+        UI --> Consultor : Muestra errores de validación por campo en el formulario
+
+    else Validación local exitosa
+        UI -> PregCtrl : POST /api/preguntas (PreguntaDTO)
+        activate PregCtrl
+
+        PregCtrl -> Gestor : agregarPregunta(dto)
         activate Gestor
 
-        ' Preguntas existentes del factor, para validar duplicados
+        Gestor -> Gestor : normalizar(dto) y validarCampos(dto)
+
+        Gestor -> FactDAO : buscarPorCodigo(codigoFactor)
+        activate FactDAO
+        FactDAO --> Gestor : Factor
+        deactivate FactDAO
+
+        Gestor -> OpcDAO : buscarPorId(idOpcionRespuesta)
+        activate OpcDAO
+        OpcDAO --> Gestor : OpcionRespuesta
+        deactivate OpcDAO
+
         Gestor -> PregDAO : buscarPorFactor(codigoFactor)
         activate PregDAO
         PregDAO --> Gestor : List<Pregunta>
         deactivate PregDAO
 
-        Gestor -> Gestor : validarPregunta(preguntaDTO, preguntasDelFactor)
-        note right of Gestor
-            Acumula todos los errores:
-            - Datos obligatorios completos
-            - Longitud máxima de los campos
-            - Ponderaciones >= 0 y suma = 10
-            - Duplicado por nombre de pregunta
-            - Duplicado por enunciado (pregunta)
-        end note
+        Gestor -> Gestor : validarDuplicados() y validarPonderacionesContraItems()
 
-        alt Validaciones fallan (datos incompletos, longitud excedida, ponderaciones inválidas o pregunta existente)
-            Gestor --> UI : ResultadoValidacionDTO (con lista de errores)
+        alt Regla de negocio o recurso inválido (GlobalExceptionHandler -> 400 / 404 / 409)
+            Gestor --> PregCtrl : lanza DominioException
             deactivate Gestor
-            UI --> Consultor : Muestra mensajes de error detallando cada validación no superada y vuelve al paso 2
+            PregCtrl --> UI : ResponseEntity<ResultadoValidacionDTO> (400/404/409)
+            deactivate PregCtrl
+            UI --> Consultor : Muestra ErrorAlert con el detalle de los errores
 
         else Datos válidos
-            Gestor -> OpcDAO : buscarPorId(idOpcionRespuesta)
-            activate OpcDAO
-            OpcDAO --> Gestor : OpcionRespuesta
-            deactivate OpcDAO
-
-            Gestor -> "nuevaPregunta : Pregunta" ** : <<create>>(preguntaDTO, opcionRespuesta)
-
+            Gestor -> "nuevaPregunta : Pregunta" ** : <<create>>
             loop Por cada ítem de la opción de respuesta
-                Gestor -> "ponderacion : PonderacionPregunta" ** : <<create>>(nuevaPregunta, item, ponderacion)
+                Gestor -> "ponderacion : PonderacionPregunta" ** : <<create>>(nuevaPregunta, itemOpcion, ponderacion)
             end
 
             Gestor -> PregDAO : guardar(nuevaPregunta)
@@ -131,24 +124,16 @@ loop Mientras el Consultor elija cargar otra pregunta ("SI")
             PregDAO --> Gestor : void
             deactivate PregDAO
 
-            Gestor --> UI : ResultadoValidacionDTO (exitoso)
+            Gestor --> PregCtrl : PreguntaDTO
             deactivate Gestor
+            PregCtrl --> UI : ResponseEntity<PreguntaDTO> (201 Created)
+            deactivate PregCtrl
         end
-
-    end
-
-    ' --- ALTA EXITOSA: ¿DESEA CARGAR OTRA? ---
-    UI --> Consultor : Muestra mensaje: "La Pregunta [Nombre Pregunta] se ha creado correctamente. ¿Desea cargar otra?"
-
-    alt El actor elige "SI"
-        Consultor -> UI : Presiona "SI"
-        UI --> Consultor : Blanquea el formulario y vuelve al paso 1 de alta
-    else El actor elige "NO"
-        Consultor -> UI : Presiona "NO"
-        UI --> Consultor : Finaliza CU021 y retorna a la pantalla de Gestionar Preguntas (CU020)
     end
 
 end
+
+UI --> Consultor : Redirige a /preguntas?ok=Pregunta+creada+correctamente. (retorna a CU020)
 
 deactivate UI
 @enduml

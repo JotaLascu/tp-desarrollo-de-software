@@ -22,6 +22,7 @@ export default function Competencias() {
   const [guardando, setGuardando] = useState(false);
   const [aBorrar, setABorrar] = useState<Competencia | null>(null);
   const [borrando, setBorrando] = useState(false);
+  const [creada, setCreada] = useState<string | null>(null);
 
   const cargar = useCallback(async (nombre: string) => {
     try {
@@ -62,7 +63,10 @@ export default function Competencias() {
         setExito(`Competencia ${form.codigo} actualizada correctamente.`);
       } else {
         await api.post("/api/competencias", { ...form, codigo: form.codigo.trim() });
-        setExito(`Competencia ${form.codigo.trim()} creada correctamente.`);
+        setCreada(form.nombre.trim().toUpperCase());
+        setForm(null);
+        await cargar(filtro);
+        return;
       }
       setForm(null);
       await cargar(filtro);
@@ -104,15 +108,25 @@ export default function Competencias() {
       {exito && <Alert tipo="ok" mensaje={exito} />}
       <ErrorAlert error={error} />
 
+      {creada && (
+          <div className="card">
+            <p>La competencia <strong>{creada}</strong> se ha creado correctamente. ¿Desea cargar otra?</p>
+            <div className="row">
+              <button type="button" onClick={() => { setCreada(null); setForm({ ...VACIA }); setEditando(false); setErrores({}); }}>Sí</button>
+              <button type="button" className="secundario" onClick={() => setCreada(null)}>No</button>
+            </div>
+          </div>
+      )}
+
       {form && (
         <form className="card" onSubmit={guardar} noValidate>
           <h2>{editando ? `Modificar ${form.codigo}` : "Nueva competencia"}</h2>
           <div className="grid cols-2">
             <Campo etiqueta="Código" error={errores.codigo}>
-              <input type="text" value={form.codigo} disabled={editando} className={errores.codigo ? "invalido" : ""} onChange={(e) => setForm({ ...form, codigo: e.target.value })} />
+              <input type="text" value={form.codigo} disabled={editando} className={errores.codigo ? "invalido" : ""} onChange={(e) => setForm({ ...form, codigo: e.target.value.toUpperCase() })} />
             </Campo>
             <Campo etiqueta="Nombre" error={errores.nombre}>
-              <input type="text" value={form.nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              <input type="text" value={form.nombre} className={errores.nombre ? "invalido" : ""} onChange={(e) => setForm({ ...form, nombre: e.target.value.toUpperCase() })} />
             </Campo>
           </div>
           <Campo etiqueta="Descripción" error={errores.descripcion}>
@@ -136,7 +150,7 @@ export default function Competencias() {
             )}
           </div>
           <div className="row">
-            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar"}</button>
+            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Aceptar"}</button>
             <button type="button" className="secundario" onClick={() => setForm(null)}>Cancelar</button>
           </div>
         </form>

@@ -10,8 +10,8 @@ BEGIN;
 
 -- Consultores ----------------------------------------------------------
 INSERT INTO consultor (id_usuario, legajo, nombre, apellido, email, telefono, activo) VALUES
- ('jperez', 'L-001', 'Juan',  'Pérez',         'jperez@capitalhumano.com', '342-4000001', TRUE),
- ('admin',  'L-000', 'Admin', 'Administrador', 'admin@capitalhumano.com',  NULL,          TRUE);
+ ('JPEREZ', 'L-001', 'Juan',  'Pérez',         'jperez@capitalhumano.com', '342-4000001', TRUE),
+ ('ADMIN',  'L-000', 'Admin', 'Administrador', 'admin@capitalhumano.com',  NULL,          TRUE);
 
 -- Empresas ---------------------------------------------------------------
 INSERT INTO empresa (nombre, descripcion, activo) VALUES
@@ -21,25 +21,25 @@ INSERT INTO empresa (nombre, descripcion, activo) VALUES
 
 -- Competencias (jerarquía SINGLE_TABLE: TECNICA / ACTITUDINAL) --------------
 INSERT INTO competencia (codigo, nombre, descripcion, activo, tipo_competencia, tecnologia, comportamiento) VALUES
- ('TEC_JAVA',  'Programación en Java',        'Dominio del lenguaje y su ecosistema',    TRUE, 'TECNICA',     'Java / Spring Boot', NULL),
- ('TEC_BD',    'Bases de datos relacionales', 'Modelado y consulta de datos',            TRUE, 'TECNICA',     'SQL / PostgreSQL',   NULL),
- ('TEC_WEB',   'Desarrollo web',              'Frontend moderno y consumo de APIs',      TRUE, 'TECNICA',     'Next.js / React',    NULL),
- ('ACT_EQUIPO','Trabajo en equipo',           'Colaboración con pares',                  TRUE, 'ACTITUDINAL', NULL, 'Colabora, escucha y comparte conocimiento'),
- ('ACT_COM',   'Comunicación efectiva',       'Claridad al transmitir ideas',            TRUE, 'ACTITUDINAL', NULL, 'Comunica con claridad en forma oral y escrita'),
- ('TEC_SINFAC','Competencia sin factores',    'Sirve para probar un puesto no evaluable',TRUE, 'TECNICA',     'Sin definir',        NULL);
+ ('TEC_JAVA',  'PROGRAMACION EN JAVA',        'Dominio del lenguaje y su ecosistema',    TRUE, 'TECNICA',     'Java / Spring Boot', NULL),
+ ('TEC_BD',    'BASES DE DATOS RELACIONALES', 'Modelado y consulta de datos',            TRUE, 'TECNICA',     'SQL / PostgreSQL',   NULL),
+ ('TEC_WEB',   'DESARROLLO WEB',              'Frontend moderno y consumo de APIs',      TRUE, 'TECNICA',     'Next.js / React',    NULL),
+ ('ACT_EQUIPO','TRABAJO EN EQUIPO',           'Colaboración con pares',                  TRUE, 'ACTITUDINAL', NULL, 'Colabora, escucha y comparte conocimiento'),
+ ('ACT_COM',   'COMUNICACION EFECTIVA',       'Claridad al transmitir ideas',            TRUE, 'ACTITUDINAL', NULL, 'Comunica con claridad en forma oral y escrita'),
+ ('TEC_SINFAC','COMPETENCIA SIN FACTORES',    'Sirve para probar un puesto no evaluable',TRUE, 'TECNICA',     'Sin definir',        NULL);
 
 -- Factores -----------------------------------------------------------------
 INSERT INTO factor (codigo, codigo_competencia, nombre, descripcion, numero_orden, activo) VALUES
- ('JAVA_POO',   'TEC_JAVA',   'Programación orientada a objetos', 'Encapsulamiento, herencia y polimorfismo', 1, TRUE),
- ('JAVA_COLEC', 'TEC_JAVA',   'Colecciones y streams',            'Uso de colecciones y lambdas',              2, TRUE),
- ('BD_CONSULT', 'TEC_BD',     'Consultas SQL',                    'SELECT, JOIN y agregaciones',               1, TRUE),
- ('BD_MODELADO','TEC_BD',     'Modelado relacional',              'Normalización y claves',                    2, TRUE),
- ('WEB_REACT',  'TEC_WEB',    'Componentes React',                'Estado, props y hooks',                     1, TRUE),
- ('WEB_API',    'TEC_WEB',    'Consumo de APIs REST',             'Fetch, errores y feedback al usuario',      2, TRUE),
- ('EQ_COLAB',   'ACT_EQUIPO', 'Colaboración',                     'Aporta al logro común',                     1, TRUE),
- ('EQ_CONFL',   'ACT_EQUIPO', 'Resolución de conflictos',         'Gestiona desacuerdos con respeto',          2, TRUE),
- ('COM_ORAL',   'ACT_COM',    'Comunicación oral',                'Expone con claridad',                       1, TRUE),
- ('COM_ESCR',   'ACT_COM',    'Comunicación escrita',             'Redacta documentos comprensibles',          2, TRUE);
+ ('JAVA_POO',   'TEC_JAVA',   'PROGRAMACION ORIENTADA A OBJETOS', 'Encapsulamiento, herencia y polimorfismo', 1, TRUE),
+ ('JAVA_COLEC', 'TEC_JAVA',   'COLECCIONES Y STREAMS',            'Uso de colecciones y lambdas',              2, TRUE),
+ ('BD_CONSULT', 'TEC_BD',     'CONSULTAS SQL',                    'SELECT, JOIN y agregaciones',               1, TRUE),
+ ('BD_MODELADO','TEC_BD',     'MODELADO RELACIONAL',              'Normalización y claves',                    2, TRUE),
+ ('WEB_REACT',  'TEC_WEB',    'COMPONENTES REACT',                'Estado, props y hooks',                     1, TRUE),
+ ('WEB_API',    'TEC_WEB',    'CONSUMO DE APIS REST ',            'Fetch, errores y feedback al usuario',      2, TRUE),
+ ('EQ_COLAB',   'ACT_EQUIPO', 'COLABORACION',                     'Aporta al logro común',                     1, TRUE),
+ ('EQ_CONFL',   'ACT_EQUIPO', 'RESOULUCION DE CONFLICTOS',        'Gestiona desacuerdos con respeto',          2, TRUE),
+ ('COM_ORAL',   'ACT_COM',    'COMUNICACION ORAL',                'Expone con claridad',                       1, TRUE),
+ ('COM_ESCR',   'ACT_COM',    'COMUNICACION ESCRITA',             'Redacta documentos comprensibles',          2, TRUE);
 
 -- Opciones de respuesta (escalas) --------------------------------------------
 INSERT INTO opcion_respuesta (nombre, descripcion, activo) VALUES
@@ -128,7 +128,7 @@ INSERT INTO candidato (nro_candidato, nombre, apellido, tipo_documento, nro_docu
  (1006, 'Tomás',    'Acosta',    'DNI', '29888000', '1988-05-17', 'H', 'Argentina', 'tomas.acosta@example.com',   'Secundaria completa',    FALSE),
  (1007, 'Valentina','Ibarra',    'LC',  '4123456',  '1993-12-25', 'M', 'Argentina', 'valentina.ibarra@example.com','Universitaria completa', FALSE),
  (1008, 'Martín',   'Quiroga',   'DNI', '36111999', '1998-04-04', 'H', 'Argentina', 'martin.quiroga@example.com', 'Terciaria incompleta',   FALSE),
- (1009, 'Sofía',    'Navarro',   'PP',  'AA123456', '1990-08-08', 'M', 'Uruguaya',  'sofia.navarro@example.com',  'Universitaria completa', FALSE),
+ (1009, 'Sofía',    'Navarro',   'PP',  'AA123456', '1990-08-08', 'M', 'Uruguay',  'sofia.navarro@example.com',  'Universitaria completa', FALSE),
  (1010, 'Pablo',    'Méndez',    'DNI', '27555444', '1986-02-19', 'H', 'Argentina', 'pablo.mendez@example.com',   'Posgrado',               FALSE),
  (1011, 'Carla',    'Benítez',   'DNI', '34777888', '1996-06-06', 'M', 'Argentina', 'carla.benitez@example.com',  'Universitaria completa', FALSE),
  (1012, 'Nicolás',  'Ortiz',     'DNI', '32000111', '1994-10-10', 'H', 'Argentina', 'nicolas.ortiz@example.com',  'Universitaria completa', FALSE);
@@ -180,7 +180,7 @@ BEGIN
   FOR r IN
     SELECT x.id_pregunta
     FROM (SELECT p.id_pregunta, p.codigo_factor,
-                 row_number() OVER (PARTITION BY p.codigo_factor ORDER BY p.id_pregunta) AS rn
+          row_number() OVER (PARTITION BY p.codigo_factor ORDER BY p.id_pregunta) AS rn
           FROM pregunta p
           JOIN factor f ON f.codigo = p.codigo_factor
           JOIN puesto_competencia pc ON pc.codigo_competencia = f.codigo_competencia

@@ -68,10 +68,10 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
 
   const factoresDeComp = useMemo(() => factores.filter((f) => f.codigoCompetencia === codComp), [factores, codComp]);
   const opcion = useMemo(() => opciones.find((o) => String(o.idOpcionRespuesta) === idOpcion), [opciones, idOpcion]);
-  const suma = useMemo(
-    () => (opcion?.opciones ?? []).reduce((acc, it) => acc + (Number(pond[it.idOpcion ?? -1]) || 0), 0),
-    [opcion, pond],
-  );
+  const suma = useMemo(() => {
+    const total = (opcion?.opciones ?? []).reduce((acc, it) => acc + (Number(pond[it.idOpcion ?? -1]) || 0), 0);
+    return Math.round(total * 1000) / 1000;
+  }, [opcion, pond]);
   const sumaOk = Math.abs(suma - SUMA_REQUERIDA) < 0.001;
 
   function validar(): boolean {
@@ -208,7 +208,7 @@ export function PreguntaForm({ idPregunta }: { idPregunta?: number }) {
               <div key={it.idOpcion} className="row" style={{ alignItems: "flex-start" }}>
                 <div style={{ flex: 1, paddingTop: ".6rem" }}>{it.orden}. {it.descripcion}</div>
                 <div style={{ width: 130 }}>
-                  <input type="number" min={0} step="0.1" aria-label={`Ponderación de ${it.descripcion}`} value={pond[it.idOpcion ?? -1] ?? ""} className={errores[`pond${it.idOpcion}`] ? "invalido" : ""} onChange={(e) => setPond({ ...pond, [it.idOpcion ?? -1]: e.target.value })} />
+                  <input type="number" min={0} step="0.1" aria-label={`Ponderación de ${it.descripcion}`} value={pond[it.idOpcion ?? -1] ?? ""} className={errores[`pond${it.idOpcion}`] ? "invalido" : ""} onChange={(e) => { setPond({ ...pond, [it.idOpcion ?? -1]: e.target.value }); if (errores.suma || errores[`pond${it.idOpcion}`]) setErrores((prev) => ({ ...prev, suma: "", [`pond${it.idOpcion}`]: "" })); }} />
                   {errores[`pond${it.idOpcion}`] && <div className="error-campo">{errores[`pond${it.idOpcion}`]}</div>}
                 </div>
               </div>
